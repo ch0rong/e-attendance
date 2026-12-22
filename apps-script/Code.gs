@@ -682,30 +682,19 @@ function writeRowAsPlainText(sheet, rowIndex, rowValues) {
 const VALID_YOUTH_TARGETS = ['거주', '재직', '재학', '활동'];
 
 /**
- * 청년구분 정규화 (거주/재직/재학/활동 중복 선택 지원 -> '거주, 재직' 형식)
+ * 청년구분 정규화 (거주/재직/재학/활동 중복 선택 및 다양한 구분자 지원 -> '거주, 재직' 형식)
  */
 function normalizeYouthTarget(raw) {
-  var tokens = [];
-  if (Array.isArray(raw)) {
-    tokens = raw;
-  } else {
-    var str = normalizeSheetTextCell(raw);
-    if (!str) return '';
-    tokens = str.split(/[,\/·\s]+/);
-  }
-  var selectedSet = {};
-  for (var i = 0; i < tokens.length; i++) {
-    var t = normalizeSheetTextCell(tokens[i]);
-    if (VALID_YOUTH_TARGETS.indexOf(t) !== -1) {
-      selectedSet[t] = true;
-    }
-  }
+  var str = Array.isArray(raw) ? raw.join(', ') : normalizeSheetTextCell(raw);
+  if (!str) return '';
   var ordered = [];
   for (var j = 0; j < VALID_YOUTH_TARGETS.length; j++) {
     var item = VALID_YOUTH_TARGETS[j];
-    if (selectedSet[item]) ordered.push(item);
+    if (str.indexOf(item) !== -1) {
+      ordered.push(item);
+    }
   }
-  return ordered.join(', ');
+  return ordered.length > 0 ? ordered.join(', ') : str;
 }
 
 function normalizeAttendanceStatus(raw) {

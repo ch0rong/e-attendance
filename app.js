@@ -918,15 +918,9 @@ function getCurrentGpsPosition() {
 const VALID_YOUTH_TARGETS = ['거주', '재직', '재학', '활동'];
 
 function parseYouthTargets(raw) {
-  const tokens = Array.isArray(raw)
-    ? raw
-    : String(raw || '')
-        .trim()
-        .split(/[,\/·\s]+/);
-  const selected = new Set(
-    tokens.map((t) => String(t || '').trim()).filter((t) => VALID_YOUTH_TARGETS.includes(t))
-  );
-  return VALID_YOUTH_TARGETS.filter((item) => selected.has(item));
+  const str = Array.isArray(raw) ? raw.join(', ') : String(raw || '').trim();
+  if (!str) return [];
+  return VALID_YOUTH_TARGETS.filter((item) => str.includes(item));
 }
 
 function normalizeYouthTarget(raw) {

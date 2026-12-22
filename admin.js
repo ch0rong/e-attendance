@@ -30,19 +30,16 @@ const WEEKDAY_LABELS = ['일', '월', '화', '수', '목', '금', '토'];
 const VALID_YOUTH_TARGETS = ['거주', '재직', '재학', '활동'];
 
 function parseYouthTargets(raw) {
-  const tokens = Array.isArray(raw)
-    ? raw
-    : String(raw || '')
-        .trim()
-        .split(/[,\/·\s]+/);
-  const selected = new Set(
-    tokens.map((t) => String(t || '').trim()).filter((t) => VALID_YOUTH_TARGETS.includes(t))
-  );
-  return VALID_YOUTH_TARGETS.filter((item) => selected.has(item));
+  const str = Array.isArray(raw) ? raw.join(', ') : String(raw || '').trim();
+  if (!str) return [];
+  return VALID_YOUTH_TARGETS.filter((item) => str.includes(item));
 }
 
 function normalizeYouthTarget(raw) {
-  return parseYouthTargets(raw).join(', ');
+  const str = Array.isArray(raw) ? raw.join(', ') : String(raw || '').trim();
+  if (!str) return '';
+  const matched = parseYouthTargets(str);
+  return matched.length > 0 ? matched.join(', ') : str;
 }
 
 const ERROR_MSG_INVALID_BIRTH6 = '올바른 생년월일 6자리(예: 960211)를 입력해주세요.';

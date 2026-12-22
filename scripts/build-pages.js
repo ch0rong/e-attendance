@@ -53,9 +53,21 @@ function resolveGasUrl() {
 fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(DIST, { recursive: true });
 
-// 2. 프론트엔드 파일 및 이미지 assets 복사 (시스템 폰트 사용으로 대용량 fonts/ 제외)
+// 2. 프론트엔드 파일 및 이미지 assets 복사 (HTML에 빌드 버전 쿼리 주입해 브라우저 캐시 방지)
+const buildVersion = Date.now().toString(36);
 for (const file of STATIC_FILES) {
-  fs.copyFileSync(path.join(ROOT, file), path.join(DIST, file));
+  const srcPath = path.join(ROOT, file);
+  const destPath = path.join(DIST, file);
+  if (file.endsWith('.html')) {
+    const html = fs
+      .readFileSync(srcPath, 'utf8')
+      .replace(/href="\.\/style\.css"/g, `href="./style.css?v=${buildVersion}"`)
+      .replace(/src="\.\/app\.js"/g, `src="./app.js?v=${buildVersion}"`)
+      .replace(/src="\.\/admin\.js"/g, `src="./admin.js?v=${buildVersion}"`);
+    fs.writeFileSync(destPath, html, 'utf8');
+  } else {
+    fs.copyFileSync(srcPath, destPath);
+  }
 }
 copyDirRecursive(path.join(ROOT, 'assets', 'images'), path.join(DIST, 'assets', 'images'));
 
