@@ -29,9 +29,20 @@ const CODE_LENGTH = 6;
 const WEEKDAY_LABELS = ['일', '월', '화', '수', '목', '금', '토'];
 const VALID_YOUTH_TARGETS = ['거주', '재직', '재학', '활동'];
 
+function parseYouthTargets(raw) {
+  const tokens = Array.isArray(raw)
+    ? raw
+    : String(raw || '')
+        .trim()
+        .split(/[,\/·\s]+/);
+  const selected = new Set(
+    tokens.map((t) => String(t || '').trim()).filter((t) => VALID_YOUTH_TARGETS.includes(t))
+  );
+  return VALID_YOUTH_TARGETS.filter((item) => selected.has(item));
+}
+
 function normalizeYouthTarget(raw) {
-  const val = String(raw || '').trim();
-  return VALID_YOUTH_TARGETS.includes(val) ? val : '';
+  return parseYouthTargets(raw).join(', ');
 }
 
 const ERROR_MSG_INVALID_BIRTH6 = '올바른 생년월일 6자리(예: 960211)를 입력해주세요.';
@@ -1595,7 +1606,7 @@ function buildAttendanceXlsxBytes(program, records, selectedDateFilter) {
   columns.push(
     { header: '성별', width: 9 },
     { header: '생년월일', width: 17 },
-    { header: '청년구분', width: 13 },
+    { header: '청년구분', width: 16 },
     { header: '이름', width: 14 },
     { header: '개인정보 동의', width: 15 }
   );
@@ -4064,13 +4075,15 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function setAttEditYouthTarget(targetVal) {
-    if (attEditYouthTargetValue) attEditYouthTargetValue.value = targetVal || '';
+    const selectedList = parseYouthTargets(targetVal);
+    const selectedSet = new Set(selectedList);
+    if (attEditYouthTargetValue) attEditYouthTargetValue.value = selectedList.join(', ');
     if (attEditYouthTargetSegment) {
       attEditYouthTargetSegment.classList.remove('is-invalid');
       attEditYouthTargetSegment.querySelectorAll('.youth-target-btn').forEach((btn) => {
-        const active = btn.dataset.youthTarget === targetVal;
+        const active = selectedSet.has(btn.dataset.youthTarget);
         btn.classList.toggle('is-active', active);
-        btn.setAttribute('aria-checked', String(active));
+        btn.setAttribute('aria-pressed', String(active));
       });
     }
   }
@@ -4156,7 +4169,13 @@ document.addEventListener('DOMContentLoaded', () => {
   if (attEditYouthTargetSegment) {
     attEditYouthTargetSegment.querySelectorAll('.youth-target-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        setAttEditYouthTarget(btn.dataset.youthTarget);
+        const currentSet = new Set(
+          parseYouthTargets(attEditYouthTargetValue ? attEditYouthTargetValue.value : '')
+        );
+        const val = btn.dataset.youthTarget;
+        if (currentSet.has(val)) currentSet.delete(val);
+        else currentSet.add(val);
+        setAttEditYouthTarget(Array.from(currentSet));
         hideAttEditAlert();
       });
     });

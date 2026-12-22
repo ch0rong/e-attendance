@@ -581,12 +581,13 @@
         <div class="form-group">
           <span class="form-label">
             청년구분 <span id="attEditYouthReqMark" class="required-mark" aria-hidden="true">*</span>
+            <span class="optional-mark">(중복 선택 가능)</span>
           </span>
-          <div id="attEditYouthTargetSegment" class="youth-target-segment" role="radiogroup" aria-label="청년구분 선택">
-            <button type="button" class="youth-target-btn" data-youth-target="거주" role="radio" aria-checked="false">거주</button>
-            <button type="button" class="youth-target-btn" data-youth-target="재직" role="radio" aria-checked="false">재직</button>
-            <button type="button" class="youth-target-btn" data-youth-target="재학" role="radio" aria-checked="false">재학</button>
-            <button type="button" class="youth-target-btn" data-youth-target="활동" role="radio" aria-checked="false">활동</button>
+          <div id="attEditYouthTargetSegment" class="youth-target-segment" role="group" aria-label="청년구분 선택 (중복 선택 가능)">
+            <button type="button" class="youth-target-btn" data-youth-target="거주" aria-pressed="false">거주</button>
+            <button type="button" class="youth-target-btn" data-youth-target="재직" aria-pressed="false">재직</button>
+            <button type="button" class="youth-target-btn" data-youth-target="재학" aria-pressed="false">재학</button>
+            <button type="button" class="youth-target-btn" data-youth-target="활동" aria-pressed="false">활동</button>
           </div>
           <input type="hidden" id="attEditYouthTargetValue" value="" />
         </div>

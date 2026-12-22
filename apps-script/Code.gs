@@ -376,6 +376,16 @@ function migrateParticipantSheetColumnsIfNeeded(sheet, targetHeaders) {
 }
 
 /**
+ * Apps Script 편집기에서 직접 선택 후 [실행] 버튼으로
+ * 참가자명단 시트 칼럼을 새 14열 순서로 즉시 정리할 때 사용하는 수동 실행 함수
+ */
+function syncParticipantSheetNow() {
+  _executionSheetMap = {};
+  getOrCreateSheet(SHEET_PARTICIPANTS, PARTICIPANT_HEADERS);
+  SpreadsheetApp.flush();
+}
+
+/**
  * 프로그램 캐시 관리 헬퍼 (CacheService.getScriptCache)
  */
 function getProgramCacheKey(code) {
@@ -672,11 +682,30 @@ function writeRowAsPlainText(sheet, rowIndex, rowValues) {
 const VALID_YOUTH_TARGETS = ['거주', '재직', '재학', '활동'];
 
 /**
- * 청년구분 정규화 ('거주' | '재직' | '재학' | '활동')
+ * 청년구분 정규화 (거주/재직/재학/활동 중복 선택 지원 -> '거주, 재직' 형식)
  */
 function normalizeYouthTarget(raw) {
-  var val = normalizeSheetTextCell(raw);
-  return VALID_YOUTH_TARGETS.indexOf(val) !== -1 ? val : '';
+  var tokens = [];
+  if (Array.isArray(raw)) {
+    tokens = raw;
+  } else {
+    var str = normalizeSheetTextCell(raw);
+    if (!str) return '';
+    tokens = str.split(/[,\/·\s]+/);
+  }
+  var selectedSet = {};
+  for (var i = 0; i < tokens.length; i++) {
+    var t = normalizeSheetTextCell(tokens[i]);
+    if (VALID_YOUTH_TARGETS.indexOf(t) !== -1) {
+      selectedSet[t] = true;
+    }
+  }
+  var ordered = [];
+  for (var j = 0; j < VALID_YOUTH_TARGETS.length; j++) {
+    var item = VALID_YOUTH_TARGETS[j];
+    if (selectedSet[item]) ordered.push(item);
+  }
+  return ordered.join(', ');
 }
 
 function normalizeAttendanceStatus(raw) {
