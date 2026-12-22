@@ -3,36 +3,9 @@
    공통 스타일시트 (style.css)
    ========================================================================== */
 
-/* Custom Font Declarations (assets/fonts/에 파일 배치 시 자동 적용) */
-@font-face {
-  font-family: 'NEXONFootballGothic';
-  src:
-    url('./assets/fonts/NEXON Football Gothic L.otf') format('opentype'),
-    url('./assets/fonts/NEXONFootballGothicL.woff2') format('woff2'),
-    url('./assets/fonts/NEXONFootballGothicL.woff') format('woff'),
-    url('./assets/fonts/NEXONFootballGothicL.ttf') format('truetype'),
-    url('./assets/fonts/NEXONFootballGothicL.otf') format('opentype');
-  font-weight: 300;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'NEXONFootballGothic';
-  src:
-    url('./assets/fonts/NEXON Football Gothic B.otf') format('opentype'),
-    url('./assets/fonts/NEXONFootballGothicB.woff2') format('woff2'),
-    url('./assets/fonts/NEXONFootballGothicB.woff') format('woff'),
-    url('./assets/fonts/NEXONFootballGothicB.ttf') format('truetype'),
-    url('./assets/fonts/NEXONFootballGothicB.otf') format('opentype');
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-/* CSS Variables */
+/* CSS Variables (iOS / Android 기본 시스템 폰트 스택 - 외부 웹폰트 0KB 경량화) */
 :root {
-  --font-main: 'NEXONFootballGothic', 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+  --font-main: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Roboto', 'Noto Sans KR', 'Segoe UI', 'Malgun Gothic', sans-serif;
 
   --color-bg: #f4f6fa;
   --color-surface: #ffffff;
@@ -88,7 +61,7 @@ body {
   min-height: 100vh;
   min-height: 100dvh;
   font-family: var(--font-main);
-  font-weight: 300;
+  font-weight: 400;
   line-height: 1.55;
   color: var(--color-text);
   background-color: var(--color-bg);
@@ -202,6 +175,84 @@ textarea {
   margin-bottom: 6px;
 }
 
+.card-title-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* Lightweight Program Info Loading Banner & Skeleton UI */
+.program-loading-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-md);
+  background-color: var(--color-primary-soft);
+  border: 1px solid #bfdbfe;
+  color: var(--color-primary);
+  font-size: 0.83rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.mini-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(29, 99, 237, 0.25);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes skeletonShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.form-input.is-skeleton {
+  color: var(--color-text-muted);
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.3s ease-in-out infinite;
+}
+
+.program-meta--skeleton {
+  min-height: 40px;
+  align-items: center;
+}
+
+.skeleton-line,
+.skeleton-pill {
+  display: inline-block;
+  border-radius: var(--radius-full);
+  background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.3s ease-in-out infinite;
+}
+
+.skeleton-line--md {
+  width: 112px;
+  height: 13px;
+}
+
+.skeleton-line--sm {
+  width: 76px;
+  height: 13px;
+}
+
+.skeleton-pill {
+  width: 68px;
+  height: 22px;
+}
+
 .card-title {
   font-size: 1.28rem;
   letter-spacing: -0.02em;
@@ -216,6 +267,19 @@ textarea {
 .card-subtitle {
   font-size: 0.9rem;
   color: var(--color-text-secondary);
+  word-break: keep-all;
+}
+
+.card-notice {
+  margin-top: 8px;
+  padding: 8px 11px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-warning-soft);
+  border: 1px solid var(--color-warning-border);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--color-warning);
+  line-height: 1.45;
   word-break: keep-all;
 }
 
@@ -361,7 +425,7 @@ textarea {
 
 .optional-mark {
   font-size: 0.78rem;
-  font-weight: 300;
+  font-weight: 400;
   color: var(--color-text-muted);
 }
 
@@ -620,6 +684,59 @@ textarea {
   font-weight: 700;
   color: var(--color-text-secondary);
   margin-bottom: 5px;
+}
+
+/* 청년대상 4버튼 선택 (거주 / 재직 / 재학 / 활동) */
+.youth-target-wrap {
+  margin-top: 8px;
+}
+
+.youth-target-segment {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background-color: var(--color-surface);
+  height: 44px;
+}
+
+.youth-target-segment.is-invalid {
+  border-color: var(--color-danger);
+}
+
+.youth-target-btn {
+  border: none;
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.14s ease, color 0.14s ease;
+  user-select: none;
+  padding: 0 6px;
+}
+
+.youth-target-btn + .youth-target-btn {
+  border-left: 1px solid var(--color-border);
+}
+
+.youth-target-btn:hover {
+  background-color: var(--color-surface-subtle);
+  color: var(--color-text);
+}
+
+.youth-target-btn.is-active {
+  background-color: var(--color-primary);
+  color: #ffffff;
+}
+
+.youth-target-btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
 }
 
 /* Inline Checkbox Option (다회차 / 위치 제한) */
@@ -1018,6 +1135,205 @@ textarea {
 }
 
 /* ==========================================================================
+   필수 동의 항목 리스트 및 전문 팝업(모달)
+   ========================================================================== */
+.consent-group-card {
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-subtle);
+  overflow: hidden;
+}
+
+.consent-all-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 14px;
+  background-color: var(--color-primary-soft);
+  border-bottom: 1px solid #dbeafe;
+  cursor: pointer;
+  user-select: none;
+  min-height: 46px;
+}
+
+.consent-all-checkbox {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.consent-all-label {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--color-primary);
+  line-height: 1.3;
+}
+
+.consent-item-row {
+  padding: 11px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: background-color 0.15s ease;
+}
+
+.consent-item-row + .consent-item-row {
+  border-top: 1px solid var(--color-border);
+}
+
+.consent-item-row.is-invalid {
+  background-color: var(--color-danger-soft);
+}
+
+.consent-item-title {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.35;
+  word-break: keep-all;
+}
+
+.consent-req-tag {
+  color: var(--color-primary);
+  margin-right: 2px;
+}
+
+.consent-item-row.is-invalid .consent-req-tag {
+  color: var(--color-danger);
+}
+
+.consent-item-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.btn-view-terms {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+}
+
+.btn-view-terms:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+}
+
+.consent-radio-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
+.consent-radio-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--color-text);
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  min-height: 32px;
+}
+
+.consent-radio-label input[type='radio'] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+/* 약관 전문 팝업 모달 */
+.consent-modal-dialog {
+  max-width: 440px;
+  max-height: 84dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 20px 18px;
+}
+
+body.modal-open {
+  overflow: hidden;
+}
+
+.consent-modal-body {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-subtle);
+  padding: 14px 15px;
+  margin: 8px 0 14px;
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+  line-height: 1.6;
+  text-align: left;
+  word-break: keep-all;
+}
+
+.consent-modal-body h3 {
+  font-size: 0.9rem;
+  color: var(--color-text);
+  margin: 12px 0 5px;
+}
+
+.consent-modal-body h3:first-child {
+  margin-top: 0;
+}
+
+.consent-modal-body ul {
+  margin: 4px 0 8px;
+  padding-left: 17px;
+}
+
+.consent-modal-body li {
+  margin-bottom: 4px;
+}
+
+.consent-modal-body li:last-child {
+  margin-bottom: 0;
+}
+
+.consent-modal-notice {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-warning-soft);
+  border: 1px solid var(--color-warning-border);
+  color: var(--color-warning);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.consent-modal-actions {
+  margin-top: 0;
+}
+
+/* ==========================================================================
    Privacy Consent Box
    ========================================================================== */
 .consent-box {
@@ -1171,6 +1487,17 @@ textarea {
   border-color: var(--color-danger);
 }
 
+.btn--excel {
+  background-color: #ecfdf5;
+  color: #047857;
+  border: 1.5px solid #6ee7b7;
+}
+
+.btn--excel:hover:not(:disabled) {
+  background-color: #d1fae5;
+  border-color: #10b981;
+}
+
 .btn--copied {
   background-color: var(--color-success) !important;
   color: #ffffff !important;
@@ -1274,6 +1601,17 @@ textarea {
   border-radius: var(--radius-sm);
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
+}
+
+.roster-upload-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.roster-upload-controls {
+  flex-shrink: 0;
 }
 
 .roster-header-row {
@@ -1675,5 +2013,658 @@ textarea {
 
   .form-actions-row {
     flex-direction: column-reverse;
+  }
+
+  .consent-modal-dialog {
+    max-height: 86dvh;
+    padding: 18px 16px;
+  }
+
+  .consent-radio-group {
+    gap: 10px;
+  }
+
+  .pdf-modal-dialog {
+    max-height: 90dvh;
+    padding: 16px 14px;
+  }
+
+  .pdf-modal-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pdf-preview-paper {
+    padding: 14px 12px;
+  }
+
+  .attendance-mgr-filters {
+    grid-template-columns: 1fr;
+  }
+
+  .attendance-mgr-actions {
+    justify-content: flex-start;
+  }
+
+  .roster-upload-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .roster-upload-controls .btn {
+    width: 100%;
+  }
+
+  .live-status-dialog {
+    max-height: 92dvh;
+    padding: 16px 14px;
+  }
+
+  .live-status-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .live-kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* ==========================================================================
+   관리자 상단 뷰 전환 탭 & 출석인원 관리/수정 페이지
+   ========================================================================== */
+.admin-nav-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 5px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.admin-nav-tab {
+  min-height: 42px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.admin-nav-tab:hover {
+  background-color: var(--color-surface-subtle);
+  color: var(--color-text);
+}
+
+.admin-nav-tab.is-active {
+  background-color: var(--color-primary);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(29, 99, 237, 0.22);
+}
+
+.attendance-mgr-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  margin-bottom: 16px;
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+}
+
+.attendance-mgr-filters {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 10px;
+}
+
+.attendance-mgr-field {
+  min-width: 0;
+}
+
+.attendance-mgr-select {
+  height: 40px;
+  min-height: 40px;
+  font-size: 0.88rem;
+}
+
+.attendance-mgr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.attendance-mgr-actions .roster-count-pill {
+  margin-right: auto;
+}
+
+.attendance-mgr-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+}
+
+.attendance-mgr-table {
+  width: 100%;
+  min-width: 680px;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.attendance-mgr-table th,
+.attendance-mgr-table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: center;
+  vertical-align: middle;
+  word-break: keep-all;
+}
+
+.attendance-mgr-table thead th {
+  background-color: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.attendance-mgr-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.attendance-mgr-table tbody tr:hover {
+  background-color: #f8fafc;
+}
+
+.att-mgr-row-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.att-mgr-row-actions .btn--sm {
+  min-height: 30px;
+  padding: 4px 9px;
+  font-size: 0.78rem;
+}
+
+.attendance-edit-dialog {
+  max-width: 480px;
+}
+
+/* 출석 상태 선택 세그먼트 (정상 / 지각 / 노쇼) */
+.status-segment {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background-color: var(--color-surface);
+  height: 42px;
+}
+
+.status-segment-btn {
+  border: none;
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.status-segment-btn + .status-segment-btn {
+  border-left: 1px solid var(--color-border);
+}
+
+.status-segment-btn.is-active {
+  background-color: var(--color-primary);
+  color: #ffffff;
+}
+
+.status-segment-btn--late.is-active {
+  background-color: #d97706;
+  color: #ffffff;
+}
+
+.status-segment-btn--noshow.is-active {
+  background-color: #dc2626;
+  color: #ffffff;
+}
+
+/* 비고 상태 배지 */
+.remark-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.remark-badge--late {
+  background-color: var(--color-warning-soft);
+  color: var(--color-warning);
+  border: 1px solid var(--color-warning-border);
+}
+
+.remark-badge--noshow {
+  background-color: var(--color-danger-soft);
+  color: var(--color-danger);
+  border: 1px solid var(--color-danger-border);
+}
+
+.remark-badge--manual {
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
+  border: 1px solid #bfdbfe;
+}
+
+.remark-badge--normal {
+  background-color: var(--color-success-soft);
+  color: var(--color-success);
+  border: 1px solid var(--color-success-border);
+}
+
+/* 실시간 출석 현황 모달 */
+.btn--live {
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
+  border: 1.5px solid #93c5fd;
+}
+
+.btn--live:hover:not(:disabled) {
+  background-color: #dbeafe;
+  border-color: var(--color-primary);
+}
+
+.live-status-dialog {
+  max-width: 860px;
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 22px 18px;
+}
+
+.live-status-submeta {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  margin-top: 2px;
+}
+
+.live-status-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+}
+
+.live-status-controls {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.live-updated-at {
+  font-size: 0.76rem;
+  color: var(--color-text-muted);
+}
+
+.live-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.live-kpi-card {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface-subtle);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.live-kpi-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.live-kpi-value {
+  font-size: 1.15rem;
+  color: var(--color-text);
+}
+
+.live-kpi-card--ok {
+  background-color: var(--color-success-soft);
+  border-color: var(--color-success-border);
+}
+
+.live-kpi-card--ok .live-kpi-value {
+  color: var(--color-success);
+}
+
+.live-kpi-card--late {
+  background-color: var(--color-warning-soft);
+  border-color: var(--color-warning-border);
+}
+
+.live-kpi-card--late .live-kpi-value {
+  color: var(--color-warning);
+}
+
+.live-kpi-card--noshow {
+  background-color: var(--color-danger-soft);
+  border-color: var(--color-danger-border);
+}
+
+.live-kpi-card--noshow .live-kpi-value {
+  color: var(--color-danger);
+}
+
+.live-status-body {
+  flex: 1;
+  min-height: 180px;
+  overflow: auto;
+  margin-bottom: 14px;
+}
+
+.live-status-table {
+  min-width: 640px;
+}
+
+.live-unchecked-box {
+  margin-top: 12px;
+  padding: 11px 13px;
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-subtle);
+  border: 1px dashed var(--color-border-strong);
+}
+
+.live-unchecked-title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  margin-bottom: 7px;
+}
+
+.live-unchecked-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.live-unchecked-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+}
+
+/* ==========================================================================
+   출석부 PDF 미리보기 모달 및 A4 인쇄/PDF 전용 스타일
+   ========================================================================== */
+.pdf-modal-dialog {
+  max-width: 820px;
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 22px 18px;
+}
+
+.pdf-modal-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+}
+
+.pdf-filter-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pdf-filter-label {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.pdf-date-select {
+  height: 36px;
+  min-height: 36px;
+  min-width: 190px;
+  padding: 5px 30px 5px 10px;
+  font-size: 0.86rem;
+  border-radius: var(--radius-sm);
+}
+
+.pdf-preview-body {
+  flex: 1;
+  min-height: 180px;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: #eef2f6;
+  padding: 14px;
+  margin-bottom: 14px;
+}
+
+.pdf-preview-paper {
+  background-color: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 22px 20px;
+  box-shadow: var(--shadow-sm);
+  min-width: 580px;
+}
+
+.pdf-modal-actions {
+  margin-top: 0;
+}
+
+.pdf-print-area {
+  display: none;
+}
+
+/* A4 출석부 문서 공통 스타일 (미리보기 & 인쇄 공용) */
+.pdf-doc {
+  color: #0f172a;
+  font-family: var(--font-main);
+  line-height: 1.45;
+}
+
+.pdf-doc-header {
+  text-align: center;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #0f172a;
+  position: relative;
+}
+
+.pdf-doc-org {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #475569;
+  margin-bottom: 3px;
+}
+
+.pdf-doc-title {
+  font-size: 1.42rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #0f172a;
+}
+
+.pdf-doc-printed {
+  margin-top: 5px;
+  font-size: 0.76rem;
+  color: #64748b;
+}
+
+.pdf-meta-table,
+.pdf-attendance-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.pdf-meta-table {
+  margin-bottom: 14px;
+}
+
+.pdf-meta-table th,
+.pdf-meta-table td,
+.pdf-attendance-table th,
+.pdf-attendance-table td {
+  border: 1px solid #cbd5e1;
+  padding: 7px 8px;
+  word-break: keep-all;
+}
+
+.pdf-meta-table th {
+  width: 14%;
+  background-color: #f1f5f9;
+  color: #1e293b;
+  font-weight: 700;
+  text-align: center;
+}
+
+.pdf-meta-table td {
+  color: #0f172a;
+}
+
+.pdf-code-inline {
+  font-size: 0.76rem;
+  color: #64748b;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.pdf-attendance-table thead th {
+  background-color: #f1f5f9;
+  color: #0f172a;
+  font-weight: 700;
+  text-align: center;
+  padding: 8px 6px;
+}
+
+.pdf-cell-center {
+  text-align: center;
+}
+
+.pdf-cell-name {
+  font-weight: 700;
+}
+
+.pdf-cell-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  letter-spacing: 0.02em;
+}
+
+.pdf-empty-row {
+  text-align: center;
+  padding: 26px 12px !important;
+  color: #64748b;
+}
+
+.pdf-doc-footer {
+  margin-top: 10px;
+  font-size: 0.74rem;
+  color: #64748b;
+  text-align: right;
+}
+
+.pdf-sign-row {
+  margin-top: 34px;
+  padding-right: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: 0.03em;
+}
+
+.pdf-sign-space {
+  display: inline-block;
+  width: 96px;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: auto !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  body.is-printing-pdf > *:not(#pdfPrintArea) {
+    display: none !important;
+  }
+
+  body.is-printing-pdf #pdfPrintArea {
+    display: block !important;
+    width: 100%;
+  }
+
+  .pdf-meta-table th,
+  .pdf-attendance-table thead th {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .pdf-attendance-table thead {
+    display: table-header-group;
+  }
+
+  .pdf-attendance-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }

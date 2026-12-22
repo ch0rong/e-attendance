@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>프로그램 출석 등록</title>
+  <link rel="dns-prefetch" href="https://script.google.com" />
+  <link rel="dns-prefetch" href="https://script.googleusercontent.com" />
+  <link rel="preconnect" href="https://script.google.com" crossorigin />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
@@ -21,6 +24,8 @@
           src="./assets/images/logo.png"
           alt="광주시 청년지원센터 로고"
           class="brand-logo"
+          decoding="async"
+          fetchpriority="high"
           onerror="this.style.display='none'"
         />
       </a>
@@ -29,8 +34,8 @@
 
   <!-- 메인 콘텐츠 -->
   <main class="main-container">
-    <!-- 1. 로딩 화면 -->
-    <section id="loadingSection" class="card state-card" aria-live="polite">
+    <!-- 1. 로딩 화면 (기본 숨김 - 폼 즉시 렌더링 우선) -->
+    <section id="loadingSection" class="card state-card hidden" aria-live="polite">
       <div class="spinner" aria-hidden="true"></div>
       <p class="state-message">프로그램 정보를 불러오는 중입니다...</p>
     </section>
@@ -79,32 +84,48 @@
       </div>
     </section>
 
-    <!-- 4. 참가자 본인 출석 등록 폼 (1명 전용) -->
-    <section id="formSection" class="card hidden">
+    <!-- 4. 참가자 본인 출석 등록 폼 (초기 즉시 렌더링, 프로그램 정보는 비동기 수신) -->
+    <section id="formSection" class="card">
       <div id="manualModeBanner" class="manual-mode-banner hidden" role="status">
         담당자 수동 출석 확인 모드가 활성화되었습니다. 참가자 정보를 입력하고 출석 등록을 완료해주세요.
+      </div>
+
+      <!-- 프로그램 메타데이터 비동기 로딩 표시줄 -->
+      <div id="programLoadingBar" class="program-loading-bar hidden" role="status" aria-live="polite">
+        <span class="mini-spinner" aria-hidden="true"></span>
+        <span id="programLoadingText">프로그램 정보를 확인하는 중입니다...</span>
       </div>
 
       <div class="card-header">
         <div class="card-title-row">
           <h1 class="card-title">프로그램 출석 등록</h1>
-          <span id="testModeBadge" class="badge badge--test hidden">테스트 모드</span>
+          <div class="card-title-badges">
+            <span id="programCodeBadge" class="badge badge--code hidden"></span>
+            <span id="testModeBadge" class="badge badge--test hidden">테스트 모드</span>
+          </div>
         </div>
         <p class="card-subtitle">본인 정보를 정확히 입력한 후 출석 등록을 완료해주세요.</p>
+        <p class="card-notice">※ 정보 허위 기재 시 센터 이용에 불이익이 있을 수 있습니다.</p>
       </div>
 
       <form id="attendanceForm" class="form-stack" novalidate>
-        <!-- 1) 프로그램명 (고정값 + 일시/강사명만 표시) -->
+        <!-- 1) 프로그램명 (고정값 + 일시/강사명만 표시, 로딩 중 스켈레톤 UI) -->
         <div class="form-group">
           <label for="programName" class="form-label">프로그램명</label>
           <input
             type="text"
             id="programName"
             name="programName"
-            class="form-input"
+            class="form-input is-skeleton"
+            placeholder="프로그램 정보를 불러오는 중..."
             readonly
           />
-          <div id="programMeta" class="program-meta">
+          <div id="programMetaSkeleton" class="program-meta program-meta--skeleton" aria-hidden="true">
+            <span class="skeleton-line skeleton-line--md"></span>
+            <span class="skeleton-line skeleton-line--sm"></span>
+            <span class="skeleton-pill"></span>
+          </div>
+          <div id="programMeta" class="program-meta hidden">
             <span id="programSchedule" class="program-meta-item"></span>
             <span class="program-meta-divider" aria-hidden="true">|</span>
             <span id="programInstructor" class="program-meta-item"></span>
@@ -114,7 +135,7 @@
           </div>
         </div>
 
-        <!-- 2) 출석일자 (접속 시점 시스템 현지 날짜 YYYY/MM/DD 자동 고정) -->
+        <!-- 2) 출석일자 (Asia/Seoul 기준 yyyy-MM-dd 자동 고정) -->
         <div class="form-group">
           <label for="attendanceDate" class="form-label">출석일자</label>
           <input
@@ -193,33 +214,116 @@
             </div>
           </div>
 
+          <!-- 청년구분 버튼식 선택 (거주 / 재직 / 재학 / 활동) -->
+          <div class="youth-target-wrap">
+            <span class="participant-sub-label">
+              청년구분 <span class="required-mark" aria-hidden="true">*</span>
+            </span>
+            <div id="youthTargetSegment" class="youth-target-segment" role="radiogroup" aria-label="청년구분 선택">
+              <button
+                type="button"
+                class="youth-target-btn"
+                data-youth-target="거주"
+                role="radio"
+                aria-checked="false"
+              >거주</button>
+              <button
+                type="button"
+                class="youth-target-btn"
+                data-youth-target="재직"
+                role="radio"
+                aria-checked="false"
+              >재직</button>
+              <button
+                type="button"
+                class="youth-target-btn"
+                data-youth-target="재학"
+                role="radio"
+                aria-checked="false"
+              >재학</button>
+              <button
+                type="button"
+                class="youth-target-btn"
+                data-youth-target="활동"
+                role="radio"
+                aria-checked="false"
+              >활동</button>
+            </div>
+            <input type="hidden" id="youthTargetValue" name="youthTarget" value="" />
+          </div>
+
           <p id="nameError" class="field-error" role="alert"></p>
           <p id="birthError" class="field-error" role="alert"></p>
           <p id="genderError" class="field-error" role="alert"></p>
+          <p id="youthTargetError" class="field-error" role="alert"></p>
         </div>
 
-        <!-- 4) 개인정보 수집·이용 동의 -->
+        <!-- 4) 필수 동의 항목 (모바일 원탭 전체 동의 + 개별 내용보기/라디오 양방향 연동) -->
         <div class="form-group">
           <span class="form-label">
-            개인정보 수집·이용 동의 <span class="required-mark" aria-hidden="true">*</span>
+            필수 동의 항목 <span class="required-mark" aria-hidden="true">*</span>
           </span>
-          <div class="consent-box">
-            <p class="consent-box-title">[개인정보 수집 및 이용 안내]</p>
-            <ul class="consent-list">
-              <li><strong>수집항목:</strong> 프로그램명, 출석일자, 성명, 생년월일, 성별</li>
-              <li><strong>수집목적:</strong> 프로그램 출석 확인 및 운영 실적 통계</li>
-              <li><strong>보유 및 이용기간:</strong> 수집일로부터 사업 종료 및 결과보고 완료 시까지 (관련 법령에 따른 보존기간 준수)</li>
-            </ul>
-          </div>
-          <div class="consent-radios" role="radiogroup" aria-label="개인정보 수집·이용 동의 여부">
-            <label class="radio-inline">
-              <input type="radio" name="privacyConsent" value="동의함" />
-              <span>동의함</span>
+          <div class="consent-group-card">
+            <label class="consent-all-row" for="agreeAllConsentCheckbox">
+              <input type="checkbox" id="agreeAllConsentCheckbox" class="consent-all-checkbox" />
+              <span class="consent-all-label">필수 동의 항목 모두 동의하기</span>
             </label>
-            <label class="radio-inline">
-              <input type="radio" name="privacyConsent" value="동의안함" />
-              <span>동의안함</span>
-            </label>
+
+            <!-- 4-1. 개인정보 수집·이용 동의 -->
+            <div id="privacyConsentRow" class="consent-item-row">
+              <div class="consent-item-title">
+                <span class="consent-req-tag">[필수]</span> 개인정보 수집·이용 동의
+              </div>
+              <div class="consent-item-controls">
+                <button
+                  type="button"
+                  id="openPrivacyModalBtn"
+                  class="btn-view-terms"
+                  data-consent-modal="privacy"
+                  aria-haspopup="dialog"
+                >
+                  내용보기
+                </button>
+                <div class="consent-radio-group" role="radiogroup" aria-label="개인정보 수집·이용 동의 여부">
+                  <label class="consent-radio-label">
+                    <input type="radio" name="privacyConsent" value="동의함" />
+                    <span>동의함</span>
+                  </label>
+                  <label class="consent-radio-label">
+                    <input type="radio" name="privacyConsent" value="동의안함" />
+                    <span>동의안함</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4-2. 프로그램 재료 수령 동의 -->
+            <div id="materialConsentRow" class="consent-item-row">
+              <div class="consent-item-title">
+                <span class="consent-req-tag">[필수]</span> 프로그램 재료 수령 동의
+              </div>
+              <div class="consent-item-controls">
+                <button
+                  type="button"
+                  id="openMaterialModalBtn"
+                  class="btn-view-terms"
+                  data-consent-modal="material"
+                  aria-haspopup="dialog"
+                >
+                  내용보기
+                </button>
+                <div class="consent-radio-group" role="radiogroup" aria-label="프로그램 재료 수령 동의 여부">
+                  <label class="consent-radio-label">
+                    <input type="radio" name="materialConsent" value="동의함" />
+                    <span>동의함</span>
+                  </label>
+                  <label class="consent-radio-label">
+                    <input type="radio" name="materialConsent" value="동의안함" />
+                    <span>동의안함</span>
+                  </label>
+                </div>
+              </div>
+            </div>
           </div>
           <p id="consentError" class="field-error" role="alert"></p>
         </div>
@@ -268,6 +372,21 @@
     </section>
   </main>
 
+  <!-- 약관 전문 보기 모달 (개인정보 수집·이용 동의 / 프로그램 재료 수령 동의) -->
+  <div id="consentModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="consentModalTitle">
+    <div class="modal-dialog consent-modal-dialog">
+      <div class="modal-header">
+        <h2 id="consentModalTitle" class="modal-title">동의 안내</h2>
+        <button type="button" id="closeConsentModalBtn" class="modal-close-btn" aria-label="닫기">&times;</button>
+      </div>
+      <div id="consentModalBody" class="consent-modal-body"></div>
+      <div class="modal-actions consent-modal-actions">
+        <button type="button" id="consentModalDisagreeBtn" class="btn btn--secondary">비동의하기</button>
+        <button type="button" id="consentModalAgreeBtn" class="btn btn--primary">동의하기</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 담당자 수동 출석 확인 모달 -->
   <div id="manualVerifyModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="manualModalTitle">
     <div class="modal-dialog">
@@ -302,7 +421,7 @@
 
   <footer class="site-footer" aria-hidden="true"></footer>
 
-  <script src="./config.js" onerror="void 0"></script>
-  <script src="./app.js"></script>
+  <script src="./config.js" defer onerror="void 0"></script>
+  <script src="./app.js" defer></script>
 </body>
 </html>

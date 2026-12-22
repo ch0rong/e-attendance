@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>프로그램 출석 관리</title>
+  <link rel="dns-prefetch" href="https://script.google.com" />
+  <link rel="dns-prefetch" href="https://script.googleusercontent.com" />
+  <link rel="preconnect" href="https://script.google.com" crossorigin />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
@@ -21,6 +24,8 @@
           src="./assets/images/logo.png"
           alt="광주시 청년지원센터 로고"
           class="brand-logo"
+          decoding="async"
+          fetchpriority="high"
           onerror="this.style.display='none'"
         />
       </a>
@@ -58,6 +63,18 @@
 
     <!-- 2. 관리자 대시보드 (인증 통과 후 표시) -->
     <div id="adminDashboard" class="hidden">
+      <!-- 상단 뷰 전환 탭 (프로그램 관리 / 출석인원 관리) -->
+      <nav class="admin-nav-tabs" aria-label="관리자 메뉴">
+        <button type="button" id="tabProgramsBtn" class="admin-nav-tab is-active" aria-selected="true">
+          프로그램 관리
+        </button>
+        <button type="button" id="tabAttendanceBtn" class="admin-nav-tab" aria-selected="false">
+          출석인원 관리 / 수정
+        </button>
+      </nav>
+
+      <!-- [뷰 1] 프로그램 생성·수정 및 목록 -->
+      <div id="programsView">
       <!-- 프로그램 생성 / 수정 카드 -->
       <section id="programFormCard" class="card">
         <!-- 수정 모드 배너 -->
@@ -226,6 +243,29 @@
             </div>
           </div>
 
+          <!-- 5-2) 필수 동의 항목 설정 -->
+          <div class="form-group">
+            <span class="form-label">
+              필수 동의 항목 설정 <span class="optional-mark">(참가자 출석 페이지 노출)</span>
+            </span>
+
+            <div class="location-box">
+              <label class="checkbox-inline" style="margin-top: 0; color: var(--color-text); opacity: 0.85;">
+                <input type="checkbox" id="inputPrivacyConsentEnabled" checked disabled />
+                <span>[필수] 개인정보 수집·이용 동의 (기본 필수)</span>
+              </label>
+
+              <label class="checkbox-inline" style="margin-top: 0; color: var(--color-text);">
+                <input type="checkbox" id="inputMaterialConsentEnabled" checked />
+                <span>[필수] 프로그램 재료 수령 동의 포함</span>
+              </label>
+
+              <p class="form-help" style="margin-top: -4px;">
+                체크 시 참가자 출석 페이지에 '프로그램 재료 수령 동의'와 전문 보기 팝업이 함께 노출됩니다. 재료 지급이 없는 프로그램은 체크를 해제하세요.
+              </p>
+            </div>
+          </div>
+
           <!-- 6) 담당자 확인 코드 (현장 수동 출석 승인용 - 상시 사용) -->
           <div class="form-group">
             <label for="inputManagerCode" class="form-label">
@@ -260,9 +300,23 @@
             </div>
 
             <div class="roster-box">
-              <p class="roster-guide">
-                출석부 명단을 등록하면 등록된 참가자만 출석할 수 있으며, 명단을 비워두면 누구나 출석 가능한 현장 등록 모드로 작동합니다.
-              </p>
+              <div class="roster-upload-bar">
+                <p class="roster-guide" style="margin: 0; flex: 1;">
+                  출석부 명단을 등록하면 등록된 참가자만 출석할 수 있으며, 명단을 비워두면 누구나 출석 가능한 현장 등록 모드로 작동합니다.
+                </p>
+                <div class="roster-upload-controls">
+                  <input
+                    type="file"
+                    id="rosterExcelInput"
+                    accept=".xlsx,.csv"
+                    class="hidden"
+                  />
+                  <button type="button" id="rosterExcelUploadBtn" class="btn btn--excel btn--sm">
+                    엑셀 업로드 (C~F열)
+                  </button>
+                </div>
+              </div>
+              <p id="rosterExcelStatus" class="location-status hidden"></p>
 
               <div class="roster-header-row" aria-hidden="true">
                 <span>이름</span>
@@ -327,6 +381,10 @@
             <span class="summary-key">위치 제한</span>
             <span id="resultLocationText" class="summary-val"></span>
           </div>
+          <div id="resultConsentRow" class="summary-row">
+            <span class="summary-key">필수 동의 항목</span>
+            <span id="resultConsentText" class="summary-val"></span>
+          </div>
           <div id="resultManagerCodeRow" class="summary-row hidden">
             <span class="summary-key">담당자 확인 코드</span>
             <span id="resultManagerCodeText" class="summary-val"></span>
@@ -364,7 +422,7 @@
         <div class="section-header">
           <div>
             <h2 class="card-title" style="margin-bottom: 2px;">생성된 프로그램 목록</h2>
-            <p class="card-subtitle">저장된 프로그램의 출석 링크를 확인하고 복사할 수 있습니다.</p>
+            <p class="card-subtitle">저장된 프로그램의 출석 링크를 복사하거나 출석부를 PDF·EXCEL로 출력할 수 있습니다.</p>
           </div>
           <button type="button" id="refreshListBtn" class="btn btn--secondary btn--sm">
             새로고침
@@ -379,12 +437,312 @@
 
         <div id="programListContainer" class="program-list"></div>
       </section>
+      </div>
+
+      <!-- [뷰 2] 출석인원 관리 / 수정 페이지 뷰 -->
+      <section id="attendanceManagerView" class="card hidden" aria-live="polite">
+        <div class="section-header attendance-mgr-header">
+          <div>
+            <h2 class="card-title" style="margin-bottom: 2px;">출석인원 관리 / 수정</h2>
+            <p class="card-subtitle">프로그램별 실제 출석 기록을 확인하고 인원을 추가·수정·삭제할 수 있습니다.</p>
+          </div>
+          <button type="button" id="backToProgramsBtn" class="btn btn--secondary btn--sm">
+            ← 프로그램 목록
+          </button>
+        </div>
+
+        <div class="attendance-mgr-toolbar">
+          <div class="attendance-mgr-filters">
+            <div class="attendance-mgr-field">
+              <label for="attMgrProgramSelect" class="participant-sub-label">프로그램 선택</label>
+              <select id="attMgrProgramSelect" class="form-select attendance-mgr-select"></select>
+            </div>
+            <div class="attendance-mgr-field">
+              <label for="attMgrDateSelect" class="participant-sub-label">출석 일자</label>
+              <select id="attMgrDateSelect" class="form-select attendance-mgr-select"></select>
+            </div>
+          </div>
+
+          <div class="attendance-mgr-actions">
+            <span id="attMgrCountPill" class="roster-count-pill">총 0명</span>
+            <button type="button" id="attMgrRefreshBtn" class="btn btn--secondary btn--sm">새로고침</button>
+            <button type="button" id="attMgrExportBtn" class="btn btn--secondary btn--sm">출력</button>
+            <button type="button" id="attMgrAddBtn" class="btn btn--primary btn--sm">+ 출석인원 추가</button>
+          </div>
+        </div>
+
+        <div id="attMgrLoading" class="empty-state hidden">
+          출석인원 목록을 불러오는 중입니다...
+        </div>
+
+        <div id="attMgrError" class="alert alert--danger hidden" role="alert"></div>
+
+        <div id="attMgrTableWrap" class="attendance-mgr-table-wrap">
+          <table class="attendance-mgr-table">
+            <thead>
+              <tr>
+                <th style="width: 52px;">연번</th>
+                <th style="width: 92px;">등록날짜</th>
+                <th>이름</th>
+                <th style="width: 80px;">청년구분</th>
+                <th style="width: 108px;">생년월일</th>
+                <th style="width: 54px;">성별</th>
+                <th style="width: 88px;">개인정보 동의</th>
+                <th id="attMgrMaterialColHead" style="width: 88px;">재료수령 동의</th>
+                <th style="width: 78px;">출석상태</th>
+                <th style="width: 96px;">비고</th>
+                <th style="width: 116px;">관리</th>
+              </tr>
+            </thead>
+            <tbody id="attMgrTableBody"></tbody>
+          </table>
+        </div>
+      </section>
     </div>
   </main>
 
+  <!-- 출석인원 추가 / 수정 모달 -->
+  <div id="attendanceEditModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="attEditModalTitle">
+    <div class="modal-dialog attendance-edit-dialog">
+      <div class="modal-header">
+        <h2 id="attEditModalTitle" class="modal-title">출석인원 수정</h2>
+        <button type="button" id="closeAttEditModalBtn" class="modal-close-btn" aria-label="닫기">&times;</button>
+      </div>
+
+      <form id="attEditForm" class="form-stack" novalidate>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="attEditDateInput" class="form-label">
+              출석일자 <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <input type="date" id="attEditDateInput" class="form-input form-input--date" required />
+          </div>
+
+          <div class="form-group">
+            <label for="attEditNameInput" class="form-label">
+              참가자명 <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <input
+              type="text"
+              id="attEditNameInput"
+              class="form-input"
+              lang="ko"
+              maxlength="10"
+              placeholder="실명 (한글 2~5자)"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="attEditBirthInput" class="form-label">
+              생년월일 (6자리) <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <input
+              type="text"
+              id="attEditBirthInput"
+              class="form-input"
+              inputmode="numeric"
+              pattern="[0-9]*"
+              maxlength="6"
+              placeholder="예: 960211"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <span class="form-label">
+              성별 <span class="required-mark" aria-hidden="true">*</span>
+            </span>
+            <div id="attEditGenderSegment" class="gender-segment" role="radiogroup" aria-label="성별 선택">
+              <button type="button" class="gender-segment-btn" data-gender="남" role="radio" aria-checked="false">남</button>
+              <button type="button" class="gender-segment-btn" data-gender="여" role="radio" aria-checked="false">여</button>
+            </div>
+            <input type="hidden" id="attEditGenderValue" value="" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <span class="form-label">
+            출석상태
+          </span>
+          <div id="attEditStatusSegment" class="status-segment" role="radiogroup" aria-label="출석상태 선택">
+            <button type="button" class="status-segment-btn is-active" data-status="" role="radio" aria-checked="true">정상</button>
+            <button type="button" class="status-segment-btn status-segment-btn--late" data-status="지각" role="radio" aria-checked="false">지각</button>
+            <button type="button" class="status-segment-btn status-segment-btn--noshow" data-status="노쇼" role="radio" aria-checked="false">노쇼</button>
+          </div>
+          <input type="hidden" id="attEditStatusValue" value="" />
+          <p id="attEditStatusHelp" class="form-help">
+            지각 또는 노쇼를 선택하면 시트의 '출석상태' 칸에 저장됩니다. 노쇼 인원은 이름만 입력해도 등록할 수 있습니다.
+          </p>
+        </div>
+
+        <div class="form-group">
+          <span class="form-label">
+            청년구분 <span id="attEditYouthReqMark" class="required-mark" aria-hidden="true">*</span>
+          </span>
+          <div id="attEditYouthTargetSegment" class="youth-target-segment" role="radiogroup" aria-label="청년구분 선택">
+            <button type="button" class="youth-target-btn" data-youth-target="거주" role="radio" aria-checked="false">거주</button>
+            <button type="button" class="youth-target-btn" data-youth-target="재직" role="radio" aria-checked="false">재직</button>
+            <button type="button" class="youth-target-btn" data-youth-target="재학" role="radio" aria-checked="false">재학</button>
+            <button type="button" class="youth-target-btn" data-youth-target="활동" role="radio" aria-checked="false">활동</button>
+          </div>
+          <input type="hidden" id="attEditYouthTargetValue" value="" />
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="attEditPrivacySelect" class="form-label">개인정보 동의</label>
+            <select id="attEditPrivacySelect" class="form-select">
+              <option value="동의함">동의함</option>
+              <option value="동의안함">동의안함</option>
+              <option value="">해당없음</option>
+            </select>
+          </div>
+
+          <div id="attEditMaterialGroup" class="form-group">
+            <label for="attEditMaterialSelect" class="form-label">재료수령 동의</label>
+            <select id="attEditMaterialSelect" class="form-select">
+              <option value="동의함">동의함</option>
+              <option value="동의안함">동의안함</option>
+              <option value="">해당없음</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="attEditAlert" class="alert alert--danger hidden" role="alert"></div>
+
+        <div class="modal-actions">
+          <button type="button" id="cancelAttEditBtn" class="btn btn--secondary">취소</button>
+          <button type="submit" id="saveAttEditBtn" class="btn btn--primary">저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 출석부 PDF 미리보기 및 출력 모달 -->
+  <div id="pdfPreviewModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pdfModalTitle">
+    <div class="modal-dialog pdf-modal-dialog">
+      <div class="modal-header">
+        <h2 id="pdfModalTitle" class="modal-title">출석부 출력 (PDF / EXCEL)</h2>
+        <button type="button" id="closePdfModalBtn" class="modal-close-btn" aria-label="닫기">&times;</button>
+      </div>
+
+      <div class="pdf-modal-toolbar">
+        <div class="pdf-filter-group">
+          <label for="pdfDateFilterSelect" class="pdf-filter-label">출석 일자</label>
+          <select id="pdfDateFilterSelect" class="form-select pdf-date-select"></select>
+          <label class="checkbox-inline" style="margin-top: 0; font-size: 0.8rem;">
+            <input type="checkbox" id="pdfExcludeNoShowCheckbox" />
+            <span>노쇼 제외</span>
+          </label>
+        </div>
+        <span id="pdfSummaryBadge" class="roster-count-pill"></span>
+      </div>
+
+      <div id="pdfPreviewBody" class="pdf-preview-body">
+        <div id="pdfPreviewLoading" class="empty-state hidden">출석 명단을 불러오는 중입니다...</div>
+        <div id="pdfPreviewError" class="alert alert--danger hidden" role="alert"></div>
+        <div id="pdfPreviewPaper" class="pdf-preview-paper"></div>
+      </div>
+
+      <div class="modal-actions pdf-modal-actions">
+        <button type="button" id="cancelPdfModalBtn" class="btn btn--secondary">닫기</button>
+        <button type="button" id="confirmExportExcelBtn" class="btn btn--excel">EXCEL 출력</button>
+        <button type="button" id="confirmPrintPdfBtn" class="btn btn--primary">PDF 저장 / 인쇄</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 실시간 출석 현황 모달 -->
+  <div id="liveStatusModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="liveStatusModalTitle">
+    <div class="modal-dialog live-status-dialog">
+      <div class="modal-header">
+        <div>
+          <h2 id="liveStatusModalTitle" class="modal-title">실시간 출석 현황</h2>
+          <p id="liveStatusSubMeta" class="live-status-submeta"></p>
+        </div>
+        <button type="button" id="closeLiveStatusModalBtn" class="modal-close-btn" aria-label="닫기">&times;</button>
+      </div>
+
+      <div class="live-status-toolbar">
+        <div class="pdf-filter-group">
+          <label for="liveStatusDateSelect" class="pdf-filter-label">출석 일자</label>
+          <select id="liveStatusDateSelect" class="form-select pdf-date-select"></select>
+        </div>
+        <div class="live-status-controls">
+          <label class="checkbox-inline" style="margin-top: 0; font-size: 0.8rem;">
+            <input type="checkbox" id="liveStatusAutoRefresh" checked />
+            <span>10초 자동갱신</span>
+          </label>
+          <button type="button" id="liveStatusRefreshBtn" class="btn btn--secondary btn--sm">새로고침</button>
+          <span id="liveStatusUpdatedAt" class="live-updated-at"></span>
+        </div>
+      </div>
+
+      <div id="liveStatusKpiGrid" class="live-kpi-grid">
+        <div class="live-kpi-card">
+          <span class="live-kpi-label">총 출석</span>
+          <strong id="liveKpiTotal" class="live-kpi-value">0명</strong>
+        </div>
+        <div class="live-kpi-card live-kpi-card--ok">
+          <span class="live-kpi-label">정상 출석</span>
+          <strong id="liveKpiNormal" class="live-kpi-value">0명</strong>
+        </div>
+        <div class="live-kpi-card live-kpi-card--late">
+          <span class="live-kpi-label">지각</span>
+          <strong id="liveKpiLate" class="live-kpi-value">0명</strong>
+        </div>
+        <div class="live-kpi-card live-kpi-card--noshow">
+          <span class="live-kpi-label">노쇼</span>
+          <strong id="liveKpiNoShow" class="live-kpi-value">0명</strong>
+        </div>
+      </div>
+
+      <div id="liveStatusBody" class="live-status-body">
+        <div id="liveStatusLoading" class="empty-state hidden">실시간 출석 현황을 불러오는 중입니다...</div>
+        <div id="liveStatusError" class="alert alert--danger hidden" role="alert"></div>
+        <div id="liveStatusTableWrap" class="attendance-mgr-table-wrap">
+          <table class="attendance-mgr-table live-status-table">
+            <thead>
+              <tr>
+                <th style="width: 48px;">연번</th>
+                <th id="liveStatusDateColHead" style="width: 88px;">등록날짜</th>
+                <th style="width: 72px;">등록시간</th>
+                <th>이름</th>
+                <th style="width: 74px;">청년구분</th>
+                <th style="width: 98px;">생년월일</th>
+                <th style="width: 84px;">동의 여부</th>
+                <th style="width: 74px;">출석상태</th>
+                <th style="width: 96px;">비고</th>
+              </tr>
+            </thead>
+            <tbody id="liveStatusTableBody"></tbody>
+          </table>
+        </div>
+
+        <div id="liveUncheckedBox" class="live-unchecked-box hidden">
+          <div class="live-unchecked-title">
+            미출석 명단 (<span id="liveUncheckedCount">0</span>명)
+          </div>
+          <div id="liveUncheckedList" class="live-unchecked-pills"></div>
+        </div>
+      </div>
+
+      <div class="modal-actions pdf-modal-actions">
+        <button type="button" id="cancelLiveStatusBtn" class="btn btn--secondary">닫기</button>
+        <button type="button" id="goToAttMgrFromLiveBtn" class="btn btn--primary">출석인원 관리 / 수기추가</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 인쇄(PDF 저장) 전용 영역 -->
+  <div id="pdfPrintArea" class="pdf-print-area" aria-hidden="true"></div>
+
   <footer class="site-footer" aria-hidden="true"></footer>
 
-  <script src="./config.js" onerror="void 0"></script>
-  <script src="./admin.js"></script>
+  <script src="./config.js" defer onerror="void 0"></script>
+  <script src="./admin.js" defer></script>
 </body>
 </html>

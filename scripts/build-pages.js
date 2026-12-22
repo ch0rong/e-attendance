@@ -53,11 +53,11 @@ function resolveGasUrl() {
 fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(DIST, { recursive: true });
 
-// 2. 프론트엔드 파일 및 assets 복사
+// 2. 프론트엔드 파일 및 이미지 assets 복사 (시스템 폰트 사용으로 대용량 fonts/ 제외)
 for (const file of STATIC_FILES) {
   fs.copyFileSync(path.join(ROOT, file), path.join(DIST, file));
 }
-copyDirRecursive(path.join(ROOT, 'assets'), path.join(DIST, 'assets'));
+copyDirRecursive(path.join(ROOT, 'assets', 'images'), path.join(DIST, 'assets', 'images'));
 
 // 3. dist/config.js 생성 (환경변수 또는 로컬 config.js 기반)
 const gasUrl = resolveGasUrl();

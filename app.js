@@ -47,11 +47,62 @@ const ERROR_MSG_DEVICE_DUPLICATE = '이미 이 기기에서 출석 등록이 완
 const ERROR_MSG_PARTICIPANT_DUPLICATE = '이미 출석 처리가 완료된 참가자입니다.';
 const ERROR_MSG_GPS_FAILED = '위치 정보를 확인할 수 없습니다. 스마트폰의 위치(GPS) 권한을 허용해주세요.';
 const ERROR_MSG_INVALID_MANAGER_CODE = '담당자 확인 코드가 일치하지 않습니다.';
+const ERROR_MSG_PRIVACY_CONSENT = '개인정보 수집 및 이용에 동의하셔야 출석 등록이 가능합니다.';
+const ERROR_MSG_MATERIAL_CONSENT = '프로그램 재료 수령에 동의하셔야 출석 등록이 가능합니다.';
 const ERROR_MSG_INVALID_QR_ACCESS = '잘못된 접근입니다. 현장에 비치된 QR코드를 직접 스캔해 주세요.';
 const ERROR_MSG_SESSION_EXPIRED = '인증 시간이 만료되었습니다. QR코드를 다시 스캔해 주세요.';
 const ERROR_MSG_BEFORE_CLASS = '수업 시작 전입니다.';
 const ERROR_MSG_AFTER_CLASS = '수업이 종료되었습니다.';
 const MANUAL_CONFIRM_NOTE = '담당자 수동확인';
+
+const CONSENT_MODAL_CONTENT = {
+  privacy: {
+    title: '[필수] 개인정보 수집·이용 동의',
+    radioName: 'privacyConsent',
+    rowId: 'privacyConsentRow',
+    getHtml: () => `
+      <h3>1. 개인정보 수집·이용 목적</h3>
+      <p>광주시 청년지원센터 프로그램 출석 확인 및 운영 실적 통계 작성을 위하여 개인정보를 수집·이용합니다.</p>
+      <h3>2. 수집하는 개인정보 항목</h3>
+      <ul>
+        <li><strong>수집항목:</strong> 프로그램명, 출석일자, 성명, 생년월일, 성별, 청년구분</li>
+      </ul>
+      <h3>3. 보유 및 이용기간</h3>
+      <p>수집일로부터 사업 종료 및 결과보고 완료 시까지 (관련 법령에 따른 보존기간 준수)</p>
+      <div class="consent-modal-notice">
+        ※ 귀하는 개인정보 수집·이용에 대한 동의를 거부할 권리가 있습니다. 다만, 필수 항목에 동의하지 않으실 경우 출석 등록이 제한됩니다.
+      </div>
+    `,
+  },
+  material: {
+    title: '[필수] 프로그램 재료 지급 및 이용 동의',
+    radioName: 'materialConsent',
+    rowId: 'materialConsentRow',
+    getHtml: () => `
+      <h3>1. 신청자 본인 수령 원칙</h3>
+      <ul>
+        <li>프로그램 재료는 신청 및 참여가 확인된 본인에게 지급됩니다.</li>
+        <li>원활한 재료 지급을 위해 현장 출석 확인 후 재료를 수령해 주세요.</li>
+        <li>타인의 명의를 이용한 대리 수령 및 중복 수령은 불가합니다.</li>
+      </ul>
+      <h3>2. 재료 사용 및 관리</h3>
+      <ul>
+        <li>지급된 재료는 해당 프로그램의 활동 목적으로 사용해 주세요.</li>
+        <li>재료 및 도구는 프로그램 진행 안내와 강사의 지도에 따라 올바르게 사용해 주세요.</li>
+        <li>개인 부주의로 인한 재료의 파손 및 분실 시 추가 지급 또는 교환이 어려울 수 있습니다.</li>
+      </ul>
+      <h3>3. 재료 지급 및 수량 안내</h3>
+      <ul>
+        <li>재료는 프로그램 운영 계획에 따라 준비되며, 정해진 수량에 한해 지급됩니다.</li>
+        <li>프로그램별 재료 구성 및 수량은 운영 상황에 따라 달라질 수 있습니다.</li>
+        <li>지급된 재료를 임의로 타인에게 양도하거나 판매하는 행위는 금지됩니다.</li>
+      </ul>
+      <div class="consent-modal-notice">
+        ※ 위 내용을 확인하였으며, 프로그램 재료 지급 및 이용 기준에 동의합니다.
+      </div>
+    `,
+  },
+};
 
 let currentProgram = null;
 let currentDeviceId = '';
@@ -59,8 +110,13 @@ let currentDeviceFingerprint = '';
 let currentAttendanceDate = '';
 let activeProgramCode = '';
 let qrScannedAt = 0;
+let initialUrlHints = { name: '', date: '', time: '' };
 let manualModalTriggerSource = 'form'; // 'form' | 'already'
 let approvedManualCode = ''; // 담당자 확인 코드 사전 승인 상태
+let activeConsentModalKey = null;
+let isSubmittingAttendance = false;
+let isSubmittingManual = false;
+let pendingProgramFetchPromise = null;
 
 // ============================================================================
 // QR 세션 초기화 및 주소창 URL 즉시 변조 (외부 링크 공유 방지)
@@ -86,6 +142,7 @@ function generateInvalidTokenSuffix(length = 10) {
 function clearQrAccessSession() {
   activeProgramCode = '';
   qrScannedAt = 0;
+  initialUrlHints = { name: '', date: '', time: '' };
   try {
     if (window.sessionStorage) {
       window.sessionStorage.removeItem(SESSION_KEY_QR_ACCESS);
@@ -95,7 +152,7 @@ function clearQrAccessSession() {
 
 /**
  * 페이지 로드 직후 실행:
- * - 정상 code 파라미터로 진입 시 JS 변수 & sessionStorage에 code + 스캔 타임스탬프 기록 후
+ * - 정상 code 파라미터로 진입 시 JS 변수 & sessionStorage에 code + 스캔 타임스탬프 + URL 힌트 기록 후
  *   window.history.replaceState로 주소창을 ?token=invalid_xxxxx로 즉시 덮어씀
  * - code 파라미터가 없으면 sessionStorage의 기존 정상 진입 기록만 확인 (공유 링크 차단)
  */
@@ -106,11 +163,20 @@ function initializeQrAccessSession() {
   if (urlCode) {
     activeProgramCode = urlCode;
     qrScannedAt = Date.now();
+    initialUrlHints = {
+      name: (params.get('name') || params.get('title') || '').trim(),
+      date: (params.get('date') || '').trim(),
+      time: (params.get('time') || '').trim(),
+    };
     try {
       if (window.sessionStorage) {
         window.sessionStorage.setItem(
           SESSION_KEY_QR_ACCESS,
-          JSON.stringify({ code: activeProgramCode, scannedAt: qrScannedAt })
+          JSON.stringify({
+            code: activeProgramCode,
+            scannedAt: qrScannedAt,
+            hints: initialUrlHints,
+          })
         );
       }
     } catch (err) {}
@@ -123,7 +189,7 @@ function initializeQrAccessSession() {
       }
     } catch (err) {}
 
-    return { valid: true, code: activeProgramCode, scannedAt: qrScannedAt };
+    return { valid: true, code: activeProgramCode, scannedAt: qrScannedAt, hints: initialUrlHints };
   }
 
   // URL에 code가 없는 경우 (변조된 링크 공유 접속 등): sessionStorage에 정상 진입 기록이 있을 때만 허용
@@ -135,7 +201,17 @@ function initializeQrAccessSession() {
         if (parsed && typeof parsed.code === 'string' && parsed.code.trim() && Number(parsed.scannedAt) > 0) {
           activeProgramCode = parsed.code.trim();
           qrScannedAt = Number(parsed.scannedAt);
-          return { valid: true, code: activeProgramCode, scannedAt: qrScannedAt };
+          initialUrlHints = {
+            name: String((parsed.hints && parsed.hints.name) || '').trim(),
+            date: String((parsed.hints && parsed.hints.date) || '').trim(),
+            time: String((parsed.hints && parsed.hints.time) || '').trim(),
+          };
+          return {
+            valid: true,
+            code: activeProgramCode,
+            scannedAt: qrScannedAt,
+            hints: initialUrlHints,
+          };
         }
       }
     }
@@ -143,7 +219,8 @@ function initializeQrAccessSession() {
 
   activeProgramCode = '';
   qrScannedAt = 0;
-  return { valid: false, code: '', scannedAt: 0 };
+  initialUrlHints = { name: '', date: '', time: '' };
+  return { valid: false, code: '', scannedAt: 0, hints: initialUrlHints };
 }
 
 // 스크립트 로드 즉시 주소창 URL 변조 및 세션 초기화 수행
@@ -347,7 +424,13 @@ async function generateDeviceFingerprint() {
 }
 
 function buildSubmissionKey(programCode, attendanceDate) {
-  return `${programCode}::${attendanceDate}`;
+  const normalizedDate = normalizeDateToIso(attendanceDate) || String(attendanceDate || '').trim();
+  return `${programCode}::${normalizedDate}`;
+}
+
+function getLegacySubmissionKey(programCode, attendanceDate) {
+  const normalizedDate = normalizeDateToIso(attendanceDate) || String(attendanceDate || '').trim();
+  return `${programCode}::${normalizedDate.replace(/-/g, '/')}`;
 }
 
 function getLocalSubmittedMap() {
@@ -361,13 +444,28 @@ function getLocalSubmittedMap() {
   }
 }
 
-async function hasDeviceSubmittedLocally(programCode, attendanceDate) {
+/**
+ * localStorage 기준 기출석 여부 즉시 동기 확인 (초기 렌더링 지연 방지)
+ */
+function hasDeviceSubmittedInLocalStorageSync(programCode, attendanceDate) {
   const key = buildSubmissionKey(programCode, attendanceDate);
+  const legacyKey = getLegacySubmissionKey(programCode, attendanceDate);
+  const map = getLocalSubmittedMap();
+  return map[key] || map[legacyKey] || null;
+}
+
+async function hasDeviceSubmittedLocally(programCode, attendanceDate) {
+  const normalizedDate = normalizeDateToIso(attendanceDate) || String(attendanceDate || '').trim();
+  const key = buildSubmissionKey(programCode, normalizedDate);
+  const legacyKey = getLegacySubmissionKey(programCode, normalizedDate);
 
   const map = getLocalSubmittedMap();
   if (map[key]) return map[key];
+  if (map[legacyKey]) return map[legacyKey];
 
-  const idbRecord = await idbGet(IDB_STORE_SUBMITTED, key);
+  const idbRecord =
+    (await idbGet(IDB_STORE_SUBMITTED, key)) ||
+    (await idbGet(IDB_STORE_SUBMITTED, legacyKey));
   if (idbRecord) {
     try {
       map[key] = idbRecord;
@@ -381,14 +479,14 @@ async function hasDeviceSubmittedLocally(programCode, attendanceDate) {
     const matched = participants.find(
       (row) =>
         row.programCode === programCode &&
-        row.attendanceDate === attendanceDate &&
+        normalizeDateToIso(row.attendanceDate) === normalizedDate &&
         ((currentDeviceId && row.deviceId === currentDeviceId) ||
           (currentDeviceFingerprint && row.deviceFingerprint === currentDeviceFingerprint))
     );
     if (matched) {
       return {
         programName: matched.programName,
-        attendanceDate: matched.attendanceDate,
+        attendanceDate: normalizeDateToIso(matched.attendanceDate) || normalizedDate,
       };
     }
   }
@@ -397,11 +495,12 @@ async function hasDeviceSubmittedLocally(programCode, attendanceDate) {
 }
 
 async function markDeviceSubmittedLocally(programCode, attendanceDate, meta = {}) {
-  const key = buildSubmissionKey(programCode, attendanceDate);
+  const normalizedDate = normalizeDateToIso(attendanceDate) || String(attendanceDate || '').trim();
+  const key = buildSubmissionKey(programCode, normalizedDate);
   const record = {
     programCode,
     programName: meta.programName || '',
-    attendanceDate,
+    attendanceDate: normalizedDate,
     submittedAt: new Date().toISOString(),
   };
 
@@ -424,23 +523,108 @@ function parseBoolFlag(val) {
   return s === 'Y' || s === 'TRUE' || s === '1' || s === 'YES';
 }
 
+function parseOptionalBoolFlag(val, defaultVal = true) {
+  if (val === undefined || val === null || String(val).trim() === '') {
+    return defaultVal;
+  }
+  return parseBoolFlag(val);
+}
+
 const WEEKDAY_LABELS = ['일', '월', '화', '수', '목', '금', '토'];
 
-function normalizeIsoDateToken(token) {
-  const s = String(token || '').trim();
-  const m = s.match(/^(\d{4})[-/.]\s*(\d{1,2})[-/.]\s*(\d{1,2})\.?$/);
-  if (m) {
-    return `${m[1]}-${String(Number(m[2])).padStart(2, '0')}-${String(Number(m[3])).padStart(2, '0')}`;
+function isValidCalendarDate(year, month, day) {
+  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) return false;
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const maxDays = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return day <= maxDays;
+}
+
+function isDateObject(val) {
+  return Object.prototype.toString.call(val) === '[object Date]' && !isNaN(val.getTime());
+}
+
+function extractYearFromDateLike(raw) {
+  if (isDateObject(raw)) {
+    return getKstDateTimeParts(raw).year;
   }
+  const s = String(raw || '').trim().replace(/^'+/, '');
+  const m = s.match(/^(\d{4})[-/.년]/);
+  if (m) {
+    const y = parseInt(m[1], 10);
+    if (y >= 2000 && y <= 2100) return y;
+  }
+  return getKstDateTimeParts().year;
+}
+
+/**
+ * 다양한 날짜 입력(yyyy-MM-dd, yyyy/MM/dd, yyyy. MM. dd., 12/22(화), 12/22 등)을
+ * 표준 yyyy-MM-dd 문자열로 정규화 (Asia/Seoul 기준)
+ */
+function normalizeDateToIso(token, referenceYear) {
+  if (token === null || token === undefined || token === '') return '';
+  if (isDateObject(token)) {
+    return getKstDateTimeParts(token).regDate;
+  }
+
+  const s = String(token).trim().replace(/^'+/, '').trim();
+  if (!s) return '';
+
+  if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+    const parsedIso = new Date(s);
+    if (!isNaN(parsedIso.getTime())) {
+      return getKstDateTimeParts(parsedIso).regDate;
+    }
+  }
+
+  let cleaned = s.replace(/\s*\([일월화수목금토]\)\s*$/, '').trim();
+  cleaned = cleaned.replace(/\s+\d{1,2}:\d{2}(?::\d{2})?$/, '').trim();
+
+  const fullMatch = cleaned.match(/^(\d{4})[-/.]\s*(\d{1,2})[-/.]\s*(\d{1,2})\.?$/);
+  if (fullMatch) {
+    const y = Number(fullMatch[1]);
+    const m = Number(fullMatch[2]);
+    const d = Number(fullMatch[3]);
+    if (isValidCalendarDate(y, m, d)) {
+      return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+  }
+
+  const korFullMatch = cleaned.match(/^(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일?$/);
+  if (korFullMatch) {
+    const y = Number(korFullMatch[1]);
+    const m = Number(korFullMatch[2]);
+    const d = Number(korFullMatch[3]);
+    if (isValidCalendarDate(y, m, d)) {
+      return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+  }
+
+  const fallbackYear = Number(referenceYear) || getKstDateTimeParts().year;
+  const shortMatch =
+    cleaned.match(/^(\d{1,2})[-/.]\s*(\d{1,2})\.?$/) ||
+    cleaned.match(/^(\d{1,2})월\s*(\d{1,2})일?$/);
+  if (shortMatch) {
+    const m = Number(shortMatch[1]);
+    const d = Number(shortMatch[2]);
+    if (isValidCalendarDate(fallbackYear, m, d)) {
+      return `${fallbackYear}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+  }
+
   return s;
 }
 
-function parseProgramDates(raw) {
+function normalizeIsoDateToken(token, referenceYear) {
+  return normalizeDateToIso(token, referenceYear);
+}
+
+function parseProgramDates(raw, referenceYear) {
+  const fallbackYear = Number(referenceYear) || getKstDateTimeParts().year;
   let items = [];
   if (Array.isArray(raw)) {
-    items = raw.map((v) => normalizeIsoDateToken(v));
+    items = raw.map((v) => normalizeDateToIso(v, fallbackYear));
   } else if (typeof raw === 'string' && raw.trim() !== '') {
-    items = raw.split(/[,\r\n]+/).map((v) => normalizeIsoDateToken(v));
+    items = raw.split(/[,\r\n]+/).map((v) => normalizeDateToIso(v, fallbackYear));
   }
   const unique = Array.from(new Set(items.filter((v) => v.length > 0)));
   unique.sort();
@@ -448,33 +632,36 @@ function parseProgramDates(raw) {
 }
 
 /**
- * YYYY-MM-DD -> 간소화 날짜 표기 (예: 2026-11-06 -> 11/6(금))
+ * yyyy-MM-dd -> 화면 표기용 M/D(요일) 변환 공통 유틸 (예: 2026-12-22 -> 12/22(화))
  */
-function formatCompactDateLabel(dateStr) {
-  const match = String(dateStr || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+function formatDateToShortKorean(dateStr, referenceYear) {
+  const iso = normalizeDateToIso(dateStr, referenceYear);
+  const match = String(iso || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!match) return String(dateStr || '').trim();
   const year = Number(match[1]);
   const month = Number(match[2]);
   const day = Number(match[3]);
-  const weekday = WEEKDAY_LABELS[new Date(year, month - 1, day).getDay()];
+  const weekday = WEEKDAY_LABELS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
   return `${month}/${day}(${weekday})`;
 }
 
-/**
- * 접속 시점의 시스템 현지 날짜를 YYYY-MM-DD 형식으로 반환
- */
-function getSystemLocalIsoDate(dateObj = new Date()) {
-  const y = dateObj.getFullYear();
-  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-  const d = String(dateObj.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+function formatCompactDateLabel(dateStr, referenceYear) {
+  return formatDateToShortKorean(dateStr, referenceYear);
 }
 
 /**
- * 접속 시점의 시스템 현지 날짜를 YYYY/MM/DD 형식으로 반환
+ * Asia/Seoul 기준 오늘 날짜를 yyyy-MM-dd 형식으로 반환
  */
+function getKstTodayIso(dateObj = new Date()) {
+  return getKstDateTimeParts(dateObj).regDate;
+}
+
+function getSystemLocalIsoDate(dateObj = new Date()) {
+  return getKstTodayIso(dateObj);
+}
+
 function getSystemLocalAttendanceDate(dateObj = new Date()) {
-  return getSystemLocalIsoDate(dateObj).replace(/-/g, '/');
+  return getKstTodayIso(dateObj);
 }
 
 /**
@@ -706,7 +893,7 @@ function calculateHaversineDistanceMeters(lat1, lon1, lat2, lon2) {
 }
 
 /**
- * 현재 GPS 좌표 조회 (enableHighAccuracy: true, timeout: 10000)
+ * 현재 GPS 좌표 조회 (모바일 지연 최소화: enableHighAccuracy: false, timeout: 5000, maximumAge: 60000)
  */
 function getCurrentGpsPosition() {
   return new Promise((resolve, reject) => {
@@ -723,9 +910,16 @@ function getCurrentGpsPosition() {
         });
       },
       (err) => reject(err),
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      { enableHighAccuracy: false, timeout: 5000, maximumAge: 60000 }
     );
   });
+}
+
+const VALID_YOUTH_TARGETS = ['거주', '재직', '재학', '활동'];
+
+function normalizeYouthTarget(raw) {
+  const val = String(raw || '').trim();
+  return VALID_YOUTH_TARGETS.includes(val) ? val : '';
 }
 
 function normalizeGender(raw) {
@@ -972,6 +1166,11 @@ function saveLocalParticipants(list) {
 
 function normalizeProgramResponse(raw) {
   if (!raw) return null;
+  const createdYear = extractYearFromDateLike(raw.createdAt);
+  const dates = parseProgramDates(
+    Array.isArray(raw.dates) && raw.dates.length > 0 ? raw.dates : raw.date,
+    createdYear
+  );
   const roster = normalizeRosterList(raw.roster || raw.preRegisteredList);
   const locationEnabled = parseBoolFlag(raw.locationEnabled);
   const hasManagerCode =
@@ -981,6 +1180,9 @@ function normalizeProgramResponse(raw) {
 
   return {
     ...raw,
+    date: dates.join(', '),
+    dates,
+    displayDates: dates.map((d) => formatDateToShortKorean(d, createdYear)),
     roster,
     preRegisteredList: roster,
     isMultiSession: parseBoolFlag(raw.isMultiSession),
@@ -991,6 +1193,8 @@ function normalizeProgramResponse(raw) {
     allowedRadius: Number(raw.allowedRadius) || 300,
     hasManagerCode,
     managerCode: String(raw.managerCode || '').trim(),
+    materialConsentEnabled: parseOptionalBoolFlag(raw.materialConsentEnabled, true),
+    serverToday: normalizeDateToIso(raw.serverToday) || '',
   };
 }
 
@@ -1099,6 +1303,13 @@ async function submitAttendanceRecord(payload) {
 
     const isManual = Boolean(payload.manualOverride);
 
+    if (program.materialConsentEnabled && String(payload.materialConsent || '').trim() !== '동의함') {
+      return {
+        status: 'error',
+        message: ERROR_MSG_MATERIAL_CONSENT,
+      };
+    }
+
     // 0) 담당자 수동 출석 승인 시 확인 코드 검증
     if (isManual) {
       const providedCode = String(payload.managerCode || '').trim();
@@ -1111,20 +1322,26 @@ async function submitAttendanceRecord(payload) {
       }
     }
 
-    // 1) 프로그램 일자 검증 (다회차 날짜 제한 해제가 아닌 경우 선택된 프로그램 일자 중 오늘이 포함되어야 함)
-    const todayIso = getSystemLocalIsoDate();
+    // 1) 프로그램 일자 검증 (Asia/Seoul 기준 yyyy-MM-dd 정확 비교)
+    const kst = getKstDateTimeParts();
+    const todayIso = kst.regDate;
+    const normalizedAttendanceDate =
+      normalizeDateToIso(payload.attendanceDate, extractYearFromDateLike(program.createdAt)) ||
+      todayIso;
     const scheduledDates = parseProgramDates(
-      Array.isArray(program.dates) && program.dates.length > 0 ? program.dates : program.date
+      Array.isArray(program.dates) && program.dates.length > 0 ? program.dates : program.date,
+      extractYearFromDateLike(program.createdAt)
     );
     if (!program.isMultiSession && scheduledDates.length > 0 && !scheduledDates.includes(todayIso)) {
       return {
         status: 'invalid_date',
-        message: `출석 가능한 일자가 아닙니다. (프로그램 일자: ${scheduledDates.join(', ')})`,
+        message: `출석 가능한 일자가 아닙니다. (프로그램 일자: ${scheduledDates
+          .map((d) => formatDateToShortKorean(d))
+          .join(', ')})`,
       };
     }
 
     // 1-2) 출석 등록 가능 시간 검증 ([수업 시작 30분 전] ~ [수업 종료 10분 후]) 및 지각 자동 판정
-    const kst = getKstDateTimeParts();
     const timeEval = evaluateClassAttendanceTime(program.time, kst.regTime);
     if (!isManual && !timeEval.allowed) {
       return {
@@ -1185,7 +1402,7 @@ async function submitAttendanceRecord(payload) {
       const isDeviceDuplicate = participants.some(
         (row) =>
           row.programCode === payload.programCode &&
-          row.attendanceDate === payload.attendanceDate &&
+          normalizeDateToIso(row.attendanceDate) === normalizedAttendanceDate &&
           ((payload.deviceId && row.deviceId === payload.deviceId) ||
             (payload.deviceFingerprint && row.deviceFingerprint === payload.deviceFingerprint))
       );
@@ -1201,7 +1418,7 @@ async function submitAttendanceRecord(payload) {
     const isParticipantDuplicate = participants.some(
       (row) =>
         row.programCode === payload.programCode &&
-        row.attendanceDate === payload.attendanceDate &&
+        normalizeDateToIso(row.attendanceDate) === normalizedAttendanceDate &&
         row.participantName === payload.participantName &&
         row.birthDate === payload.birthDate
     );
@@ -1213,20 +1430,24 @@ async function submitAttendanceRecord(payload) {
     }
 
     const ageGroup = calculateAgeGroup(payload.birthDate, kst.year);
-    const note = isManual ? MANUAL_CONFIRM_NOTE : '';
+    const youthTarget = normalizeYouthTarget(payload.youthTarget);
     const attendanceStatus = timeEval.attendanceStatus;
+    const note = isManual ? MANUAL_CONFIRM_NOTE : '';
 
     const record = {
       regDate: kst.regDate,
       regTime: kst.regTime,
       programCode: payload.programCode,
       programName: program.name,
-      attendanceDate: payload.attendanceDate,
+      attendanceDate: normalizedAttendanceDate,
+      displayAttendanceDate: formatDateToShortKorean(normalizedAttendanceDate),
       participantName: payload.participantName,
       birthDate: payload.birthDate,
       ageGroup,
+      youthTarget,
       gender: payload.gender,
       privacyConsent: payload.privacyConsent,
+      materialConsent: program.materialConsentEnabled ? payload.materialConsent : '',
       deviceId: payload.deviceId,
       deviceFingerprint: payload.deviceFingerprint,
       note,
@@ -1247,13 +1468,18 @@ async function submitAttendanceRecord(payload) {
     throw new Error('GAS_WEB_APP_URL이 설정되지 않았습니다.');
   }
 
+  const normalizedPayload = {
+    ...payload,
+    attendanceDate: normalizeDateToIso(payload.attendanceDate) || getKstTodayIso(),
+  };
+
   const response = await fetch(GAS_WEB_APP_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     redirect: 'follow',
     body: JSON.stringify({
       action: 'registerParticipant',
-      ...payload,
+      ...normalizedPayload,
     }),
   });
 
@@ -1282,6 +1508,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const openManualFromAlreadyBtn = document.getElementById('openManualFromAlreadyBtn');
   const formSection = document.getElementById('formSection');
   const manualModeBanner = document.getElementById('manualModeBanner');
+  const programLoadingBar = document.getElementById('programLoadingBar');
+  const programLoadingText = document.getElementById('programLoadingText');
+  const programCodeBadge = document.getElementById('programCodeBadge');
+  const programMetaSkeleton = document.getElementById('programMetaSkeleton');
+  const programMeta = document.getElementById('programMeta');
   const completeSection = document.getElementById('completeSection');
   const testModeBadge = document.getElementById('testModeBadge');
 
@@ -1298,6 +1529,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const birthDateInput = document.getElementById('birthDateInput');
   const genderSegment = document.getElementById('genderSegment');
   const genderValueInput = document.getElementById('genderValue');
+  const youthTargetSegment = document.getElementById('youthTargetSegment');
+  const youthTargetValueInput = document.getElementById('youthTargetValue');
   const submitBtn = document.getElementById('submitBtn');
   const formManualWrap = document.getElementById('formManualWrap');
   const openManualModalBtn = document.getElementById('openManualModalBtn');
@@ -1306,8 +1539,22 @@ document.addEventListener('DOMContentLoaded', () => {
   const nameError = document.getElementById('nameError');
   const birthError = document.getElementById('birthError');
   const genderError = document.getElementById('genderError');
+  const youthTargetError = document.getElementById('youthTargetError');
   const consentError = document.getElementById('consentError');
   const formAlert = document.getElementById('formAlert');
+
+  // 필수 동의 항목 및 전문 팝업(모달) 요소
+  const agreeAllConsentCheckbox = document.getElementById('agreeAllConsentCheckbox');
+  const privacyConsentRow = document.getElementById('privacyConsentRow');
+  const materialConsentRow = document.getElementById('materialConsentRow');
+  const openPrivacyModalBtn = document.getElementById('openPrivacyModalBtn');
+  const openMaterialModalBtn = document.getElementById('openMaterialModalBtn');
+  const consentModal = document.getElementById('consentModal');
+  const consentModalTitle = document.getElementById('consentModalTitle');
+  const consentModalBody = document.getElementById('consentModalBody');
+  const closeConsentModalBtn = document.getElementById('closeConsentModalBtn');
+  const consentModalAgreeBtn = document.getElementById('consentModalAgreeBtn');
+  const consentModalDisagreeBtn = document.getElementById('consentModalDisagreeBtn');
 
   // 완료 화면 요약 요소
   const summaryProgramName = document.getElementById('summaryProgramName');
@@ -1348,7 +1595,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // --------------------------------------------------------------------------
-  // 2. 성별 버튼식 선택 ([남] / [여])
+  // 2. 성별 버튼식 선택 ([남] / [여]) 및 청년대상 선택 ([거주] / [재직] / [재학] / [활동])
   // --------------------------------------------------------------------------
   const genderButtons = Array.from(genderSegment.querySelectorAll('.gender-segment-btn'));
   genderButtons.forEach((btn) => {
@@ -1362,6 +1609,24 @@ document.addEventListener('DOMContentLoaded', () => {
         b.setAttribute('aria-checked', String(isActive));
       });
       clearFieldError(genderError);
+      hideFormAlert();
+    });
+  });
+
+  const youthTargetButtons = youthTargetSegment
+    ? Array.from(youthTargetSegment.querySelectorAll('.youth-target-btn'))
+    : [];
+  youthTargetButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const selected = btn.dataset.youthTarget;
+      if (youthTargetValueInput) youthTargetValueInput.value = selected;
+      if (youthTargetSegment) youthTargetSegment.classList.remove('is-invalid');
+      youthTargetButtons.forEach((b) => {
+        const isActive = b.dataset.youthTarget === selected;
+        b.classList.toggle('is-active', isActive);
+        b.setAttribute('aria-checked', String(isActive));
+      });
+      if (youthTargetError) clearFieldError(youthTargetError);
       hideFormAlert();
     });
   });
@@ -1414,9 +1679,130 @@ document.addEventListener('DOMContentLoaded', () => {
     hideFormAlert();
   });
 
+  function isMaterialConsentRequired() {
+    return !currentProgram || currentProgram.materialConsentEnabled !== false;
+  }
+
+  function getSelectedConsentValue(radioName) {
+    const checked = document.querySelector(`input[name="${radioName}"]:checked`);
+    return checked ? checked.value : '';
+  }
+
+  function syncAgreeAllCheckboxState() {
+    if (!agreeAllConsentCheckbox) return;
+    const privacyOk = getSelectedConsentValue('privacyConsent') === '동의함';
+    const materialOk =
+      !isMaterialConsentRequired() || getSelectedConsentValue('materialConsent') === '동의함';
+    agreeAllConsentCheckbox.checked = privacyOk && materialOk;
+  }
+
+  function setConsentRadioValue(radioName, value) {
+    document.querySelectorAll(`input[name="${radioName}"]`).forEach((radio) => {
+      radio.checked = radio.value === value;
+    });
+    if (radioName === 'privacyConsent' && privacyConsentRow) {
+      privacyConsentRow.classList.remove('is-invalid');
+    }
+    if (radioName === 'materialConsent' && materialConsentRow) {
+      materialConsentRow.classList.remove('is-invalid');
+    }
+    clearFieldError(consentError);
+    syncAgreeAllCheckboxState();
+    hideFormAlert();
+  }
+
+  function openConsentModal(key) {
+    const config = CONSENT_MODAL_CONTENT[key];
+    if (!config || !consentModal) return;
+    activeConsentModalKey = key;
+    consentModalTitle.textContent = config.title;
+    consentModalBody.innerHTML = config.getHtml();
+    consentModalBody.scrollTop = 0;
+    consentModal.classList.remove('hidden');
+    document.body.classList.add('modal-open');
+    if (consentModalAgreeBtn) consentModalAgreeBtn.focus();
+  }
+
+  function closeConsentModal() {
+    if (!consentModal) return;
+    consentModal.classList.add('hidden');
+    document.body.classList.remove('modal-open');
+    activeConsentModalKey = null;
+  }
+
+  if (openPrivacyModalBtn) {
+    openPrivacyModalBtn.addEventListener('click', () => openConsentModal('privacy'));
+  }
+  if (openMaterialModalBtn) {
+    openMaterialModalBtn.addEventListener('click', () => openConsentModal('material'));
+  }
+  if (closeConsentModalBtn) {
+    closeConsentModalBtn.addEventListener('click', closeConsentModal);
+  }
+  if (consentModal) {
+    consentModal.addEventListener('click', (e) => {
+      if (e.target === consentModal) closeConsentModal();
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && activeConsentModalKey) {
+      closeConsentModal();
+    }
+  });
+
+  if (consentModalAgreeBtn) {
+    consentModalAgreeBtn.addEventListener('click', () => {
+      const config = CONSENT_MODAL_CONTENT[activeConsentModalKey];
+      if (config) {
+        setConsentRadioValue(config.radioName, '동의함');
+      }
+      closeConsentModal();
+    });
+  }
+
+  if (consentModalDisagreeBtn) {
+    consentModalDisagreeBtn.addEventListener('click', () => {
+      const config = CONSENT_MODAL_CONTENT[activeConsentModalKey];
+      if (config) {
+        setConsentRadioValue(config.radioName, '동의안함');
+      }
+      closeConsentModal();
+    });
+  }
+
+  if (agreeAllConsentCheckbox) {
+    agreeAllConsentCheckbox.addEventListener('change', () => {
+      if (agreeAllConsentCheckbox.checked) {
+        setConsentRadioValue('privacyConsent', '동의함');
+        if (isMaterialConsentRequired()) {
+          setConsentRadioValue('materialConsent', '동의함');
+        }
+      } else {
+        document
+          .querySelectorAll('input[name="privacyConsent"], input[name="materialConsent"]')
+          .forEach((r) => {
+            r.checked = false;
+          });
+      }
+      clearFieldError(consentError);
+      hideFormAlert();
+    });
+  }
+
   document.querySelectorAll('input[name="privacyConsent"]').forEach((radio) => {
     radio.addEventListener('change', () => {
+      if (privacyConsentRow) privacyConsentRow.classList.remove('is-invalid');
       clearFieldError(consentError);
+      syncAgreeAllCheckboxState();
+      hideFormAlert();
+    });
+  });
+
+  document.querySelectorAll('input[name="materialConsent"]').forEach((radio) => {
+    radio.addEventListener('change', () => {
+      if (materialConsentRow) materialConsentRow.classList.remove('is-invalid');
+      clearFieldError(consentError);
+      syncAgreeAllCheckboxState();
       hideFormAlert();
     });
   });
@@ -1447,7 +1833,10 @@ document.addEventListener('DOMContentLoaded', () => {
     hideAllSections();
     if (info.programName || info.attendanceDate) {
       alreadyProgramName.textContent = info.programName || '';
-      alreadyAttendanceDate.textContent = info.attendanceDate || '';
+      const isoDate = normalizeDateToIso(info.attendanceDate);
+      alreadyAttendanceDate.textContent = isoDate
+        ? formatDateToShortKorean(isoDate)
+        : info.attendanceDate || '';
       alreadySummaryBox.classList.remove('hidden');
     } else {
       alreadySummaryBox.classList.add('hidden');
@@ -1457,29 +1846,80 @@ document.addEventListener('DOMContentLoaded', () => {
     alreadySubmittedSection.classList.remove('hidden');
   }
 
-  function showFormScreen(program, attendanceDate) {
-    currentProgram = program;
-    currentAttendanceDate = attendanceDate;
+  /**
+   * 초기 진입 시 서버 응답을 기다리지 않고 기본 폼 즉시 표시 + 상단/프로그램 영역만 경량 로딩/스켈레톤 적용
+   */
+  function showInitialFormShell(code, attendanceDateIso) {
+    currentAttendanceDate = attendanceDateIso;
+    attendanceDateInput.value = attendanceDateIso;
 
+    if (programCodeBadge && code) {
+      programCodeBadge.textContent = code;
+      programCodeBadge.classList.remove('hidden');
+    }
+
+    if (initialUrlHints && initialUrlHints.name) {
+      programNameInput.value = initialUrlHints.name;
+      programNameInput.classList.remove('is-skeleton');
+    } else {
+      programNameInput.value = '';
+      programNameInput.classList.add('is-skeleton');
+    }
+
+    if (programLoadingBar) {
+      if (programLoadingText) {
+        programLoadingText.textContent = '프로그램 정보를 확인하는 중입니다...';
+      }
+      programLoadingBar.classList.remove('hidden');
+    }
+    if (programMetaSkeleton) programMetaSkeleton.classList.remove('hidden');
+    if (programMeta) programMeta.classList.add('hidden');
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = '프로그램 정보 불러오는 중...';
+    if (openManualModalBtn) openManualModalBtn.disabled = true;
+
+    hideFormAlert();
+    hideAllSections();
+    formSection.classList.remove('hidden');
+  }
+
+  function showFormScreen(program, attendanceDate) {
+    const normalizedAttDate = normalizeDateToIso(attendanceDate) || getKstTodayIso();
+    currentProgram = program;
+    currentAttendanceDate = normalizedAttDate;
+
+    if (programLoadingBar) programLoadingBar.classList.add('hidden');
+    if (programMetaSkeleton) programMetaSkeleton.classList.add('hidden');
+    if (programMeta) programMeta.classList.remove('hidden');
+    if (programCodeBadge && program.code) {
+      programCodeBadge.textContent = program.code;
+      programCodeBadge.classList.remove('hidden');
+    }
+
+    programNameInput.classList.remove('is-skeleton');
     programNameInput.value = program.name;
     programSchedule.textContent = program.time || '';
     programInstructor.textContent = `강사: ${program.instructor}`;
 
-    // 날짜를 11/6(금) 11/13(금) 형태의 간소화 타원형 배지로 표시
+    // 날짜를 12/22(화) 형태의 간소화 타원형 배지로 표시 (원본 yyyy-MM-dd는 data-date로 유지)
     const dates = parseProgramDates(
-      Array.isArray(program.dates) && program.dates.length > 0 ? program.dates : program.date
+      Array.isArray(program.dates) && program.dates.length > 0 ? program.dates : program.date,
+      extractYearFromDateLike(program.createdAt)
     );
-    const todayIso = getSystemLocalIsoDate();
+    const todayIso = program.serverToday || getKstTodayIso();
     if (programDatesList) {
       programDatesList.innerHTML = '';
       if (dates.length > 0) {
         dates.forEach((d) => {
           const pill = document.createElement('span');
           pill.className = 'session-date-pill';
+          pill.dataset.date = d;
+          pill.title = d;
           if (d === todayIso) {
             pill.classList.add('is-today');
           }
-          pill.textContent = formatCompactDateLabel(d);
+          pill.textContent = formatDateToShortKorean(d);
           programDatesList.appendChild(pill);
         });
         programDatesList.classList.remove('hidden');
@@ -1498,8 +1938,9 @@ document.addEventListener('DOMContentLoaded', () => {
       programLocationInfo.classList.add('hidden');
     }
 
-    // 담당자 수동 출석 확인 버튼 상시 노출
+    // 담당자 수동 출석 확인 버튼 상시 노출 및 활성화
     formManualWrap.classList.remove('hidden');
+    if (openManualModalBtn) openManualModalBtn.disabled = false;
 
     if (approvedManualCode) {
       manualModeBanner.classList.remove('hidden');
@@ -1507,7 +1948,18 @@ document.addEventListener('DOMContentLoaded', () => {
       manualModeBanner.classList.add('hidden');
     }
 
-    attendanceDateInput.value = attendanceDate;
+    attendanceDateInput.value = normalizedAttDate;
+
+    // 프로그램별 재료 수령 동의 항목 표시 여부 반영
+    if (materialConsentRow) {
+      materialConsentRow.classList.toggle('hidden', !isMaterialConsentRequired());
+    }
+    syncAgreeAllCheckboxState();
+
+    if (!isSubmittingAttendance) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = '출석 등록하기';
+    }
 
     hideFormAlert();
     hideAllSections();
@@ -1516,7 +1968,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function showCompleteScreen(summary) {
     summaryProgramName.textContent = summary.programName;
-    summaryAttendanceDate.textContent = summary.attendanceDate;
+    const isoDate = normalizeDateToIso(summary.attendanceDate);
+    summaryAttendanceDate.textContent = isoDate
+      ? formatDateToShortKorean(isoDate)
+      : summary.attendanceDate;
     summaryParticipantName.textContent = summary.participantName;
 
     hideAllSections();
@@ -1532,7 +1987,10 @@ document.addEventListener('DOMContentLoaded', () => {
     clearFieldError(nameError, [participantNameInput]);
     clearFieldError(birthError, [birthDateInput]);
     clearFieldError(genderError, [genderSegment]);
+    if (youthTargetError) clearFieldError(youthTargetError, [youthTargetSegment]);
     clearFieldError(consentError);
+    if (privacyConsentRow) privacyConsentRow.classList.remove('is-invalid');
+    if (materialConsentRow) materialConsentRow.classList.remove('is-invalid');
 
     let firstInvalidEl = null;
 
@@ -1557,15 +2015,47 @@ document.addEventListener('DOMContentLoaded', () => {
       firstInvalidEl = firstInvalidEl || genderButtons[0];
     }
 
+    // 3-2) 청년구분 검증 (거주 / 재직 / 재학 / 활동)
+    const youthTargetVal = normalizeYouthTarget(
+      youthTargetValueInput ? youthTargetValueInput.value : ''
+    );
+    if (!youthTargetVal) {
+      if (youthTargetError) {
+        showFieldError(
+          youthTargetError,
+          '청년구분(거주/재직/재학/활동)을 선택해주세요.',
+          [youthTargetSegment]
+        );
+      }
+      firstInvalidEl = firstInvalidEl || youthTargetButtons[0];
+    }
+
     // 4) 개인정보 수집·이용 동의 검증
-    const consentInput = document.querySelector('input[name="privacyConsent"]:checked');
-    const consentVal = consentInput ? consentInput.value : '';
+    const consentVal = getSelectedConsentValue('privacyConsent');
+    let consentErrorMessage = '';
     if (consentVal !== '동의함') {
-      showFieldError(
-        consentError,
-        '개인정보 수집 및 이용에 동의하셔야 출석 등록이 가능합니다.'
-      );
-      firstInvalidEl = firstInvalidEl || document.querySelector('input[name="privacyConsent"]');
+      if (privacyConsentRow) privacyConsentRow.classList.add('is-invalid');
+      consentErrorMessage = ERROR_MSG_PRIVACY_CONSENT;
+      firstInvalidEl =
+        firstInvalidEl || document.querySelector('input[name="privacyConsent"][value="동의함"]');
+    }
+
+    // 5) 프로그램 재료 수령 동의 검증 (사용 설정된 경우 필수)
+    let materialConsentVal = '';
+    if (isMaterialConsentRequired()) {
+      materialConsentVal = getSelectedConsentValue('materialConsent');
+      if (materialConsentVal !== '동의함') {
+        if (materialConsentRow) materialConsentRow.classList.add('is-invalid');
+        if (!consentErrorMessage) {
+          consentErrorMessage = ERROR_MSG_MATERIAL_CONSENT;
+        }
+        firstInvalidEl =
+          firstInvalidEl || document.querySelector('input[name="materialConsent"][value="동의함"]');
+      }
+    }
+
+    if (consentErrorMessage) {
+      showFieldError(consentError, consentErrorMessage);
     }
 
     if (firstInvalidEl) {
@@ -1578,7 +2068,9 @@ document.addEventListener('DOMContentLoaded', () => {
       cleanedName: nameCheck.cleanedName,
       birthDate: birthCheck.iso,
       gender: genderVal,
+      youthTarget: youthTargetVal,
       privacyConsent: consentVal,
+      materialConsent: materialConsentVal,
     };
   }
 
@@ -1616,6 +2108,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   manualVerifyForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (isSubmittingManual) return;
+
+    if (!currentProgram && pendingProgramFetchPromise) {
+      try {
+        await pendingProgramFetchPromise;
+      } catch (err) {}
+    }
     if (!currentProgram) return;
 
     const enteredCode = manualCodeInput.value.trim();
@@ -1625,8 +2124,9 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
+    isSubmittingManual = true;
     confirmManualBtn.disabled = true;
-    confirmManualBtn.textContent = '확인 중...';
+    confirmManualBtn.textContent = '처리 중...';
 
     try {
       // 케이스 1: 기출석 안내 화면에서 수동 확인 진입 -> 코드 검증 후 폼 열기
@@ -1641,7 +2141,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         approvedManualCode = enteredCode;
         closeManualModal();
-        showFormScreen(currentProgram, currentAttendanceDate || getSystemLocalAttendanceDate());
+        showFormScreen(currentProgram, currentAttendanceDate || getKstTodayIso());
         participantNameInput.focus();
         return;
       }
@@ -1666,8 +2166,9 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      // 폼 입력이 완료된 경우: 즉시 담당자 수동 출석 승인 제출 (GPS 및 기기 중복 제한 우회)
-      const attendanceDate = attendanceDateInput.value || getSystemLocalAttendanceDate();
+      // 폼 입력이 완료된 경우: 단 1번의 POST 요청으로 담당자 수동 출석 승인 제출 (GPS 및 기기 중복 제한 우회)
+      const attendanceDate =
+        normalizeDateToIso(attendanceDateInput.value) || currentAttendanceDate || getKstTodayIso();
 
       // 로컬/출석부 1차 대조
       const roster = normalizeRosterList(
@@ -1696,7 +2197,9 @@ document.addEventListener('DOMContentLoaded', () => {
         participantName: formCheck.cleanedName,
         birthDate: formCheck.birthDate,
         gender: formCheck.gender,
+        youthTarget: formCheck.youthTarget,
         privacyConsent: formCheck.privacyConsent,
+        materialConsent: formCheck.materialConsent,
         deviceId: currentDeviceId,
         deviceFingerprint: currentDeviceFingerprint,
         manualOverride: true,
@@ -1734,13 +2237,14 @@ document.addEventListener('DOMContentLoaded', () => {
         [manualCodeInput]
       );
     } finally {
+      isSubmittingManual = false;
       confirmManualBtn.disabled = false;
       confirmManualBtn.textContent = '수동 출석 승인';
     }
   });
 
   // --------------------------------------------------------------------------
-  // 7. 초기 진입: QR 세션 확인 -> 기기 식별자 생성 -> 프로그램 조회 -> 일자/다회차 검증 -> 기출석 확인
+  // 7. 초기 진입: 기본 폼 즉시 렌더링 + 비동기 프로그램 메타데이터 조회 (Asia/Seoul 기준)
   // --------------------------------------------------------------------------
   async function initPage() {
     const code = activeProgramCode;
@@ -1750,9 +2254,20 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const todayIso = getSystemLocalIsoDate();
-    const attendanceDate = getSystemLocalAttendanceDate();
-    currentAttendanceDate = attendanceDate;
+    const todayKstIso = getKstTodayIso();
+    currentAttendanceDate = todayKstIso;
+
+    // 1) localStorage 기출석 이력을 동기 확인: 이미 출석한 기기라면 폼 깜빡임 없이 즉시 안내
+    const syncLocalPrev = hasDeviceSubmittedInLocalStorageSync(code, todayKstIso);
+    if (syncLocalPrev) {
+      showAlreadySubmittedScreen({
+        programName: syncLocalPrev.programName || initialUrlHints.name || '',
+        attendanceDate: syncLocalPrev.attendanceDate || todayKstIso,
+      });
+    } else {
+      // 2) 서버 응답 대기 없이 기본 폼 즉시 렌더링 + 프로그램 영역만 스켈레톤/경량 로딩 표시
+      showInitialFormShell(code, todayKstIso);
+    }
 
     try {
       const [deviceId, deviceFingerprint] = await Promise.all([
@@ -1762,11 +2277,17 @@ document.addEventListener('DOMContentLoaded', () => {
       currentDeviceId = deviceId;
       currentDeviceFingerprint = deviceFingerprint;
 
-      const program = await fetchProgramByCode(code, {
+      const programPromise = fetchProgramByCode(code, {
         deviceId,
         deviceFingerprint,
-        attendanceDate,
+        attendanceDate: todayKstIso,
       });
+      pendingProgramFetchPromise = programPromise;
+
+      const [program, localPrev] = await Promise.all([
+        programPromise,
+        syncLocalPrev ? Promise.resolve(syncLocalPrev) : hasDeviceSubmittedLocally(code, todayKstIso),
+      ]);
 
       if (!program) {
         clearQrAccessSession();
@@ -1775,46 +2296,58 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       currentProgram = program;
+      const compareTodayIso = program.serverToday || todayKstIso;
+      currentAttendanceDate = compareTodayIso;
 
-      // 프로그램 일자 유효성 검증 (다회차 날짜 제한 해제가 아닌 경우 선택된 일자 중 오늘이 포함되어야 함)
+      // 프로그램 일자 유효성 검증 (Asia/Seoul 기준 yyyy-MM-dd 문자열 정확 비교)
       const scheduledDates = parseProgramDates(
-        Array.isArray(program.dates) && program.dates.length > 0 ? program.dates : program.date
+        Array.isArray(program.dates) && program.dates.length > 0 ? program.dates : program.date,
+        extractYearFromDateLike(program.createdAt)
       );
-      if (!program.isMultiSession && scheduledDates.length > 0 && !scheduledDates.includes(todayIso)) {
+      if (
+        !program.isMultiSession &&
+        scheduledDates.length > 0 &&
+        !scheduledDates.includes(compareTodayIso)
+      ) {
         showInvalidScreen(
-          `출석 가능한 일자가 아닙니다. (프로그램 일자: ${scheduledDates.join(', ')})`,
+          `출석 가능한 일자가 아닙니다. (프로그램 일자: ${scheduledDates
+            .map((d) => formatDateToShortKorean(d))
+            .join(', ')})`,
           '출석 가능한 일자가 아닙니다'
         );
         return;
       }
 
-      // 동일 기기 기출석 여부 확인
-      const localPrev = await hasDeviceSubmittedLocally(program.code, attendanceDate);
+      // 동일 기기 기출석 여부 확인 (localStorage / IndexedDB / 서버 응답)
       if (localPrev || program.alreadySubmittedOnDevice) {
-        await markDeviceSubmittedLocally(program.code, attendanceDate, {
+        await markDeviceSubmittedLocally(program.code, compareTodayIso, {
           programName: program.name,
         });
         showAlreadySubmittedScreen({
           programName: program.name,
-          attendanceDate,
+          attendanceDate: compareTodayIso,
         });
         return;
       }
 
-      showFormScreen(program, attendanceDate);
+      // 사용자가 이미 입력 중인 이름/생년월일/성별 값은 유지한 채 프로그램 정보만 채워넣고 제출 활성화
+      showFormScreen(program, compareTodayIso);
     } catch (err) {
+      if (syncLocalPrev) return;
       showInvalidScreen(
         '프로그램 정보를 불러오는 중 오류가 발생했습니다. 잠시 후 QR코드를 다시 스캔해주세요.'
       );
+    } finally {
+      pendingProgramFetchPromise = null;
     }
   }
 
   // --------------------------------------------------------------------------
-  // 8. 본인 출석 등록 제출 처리 (QR 3분 만료 + 수업 시간 검증 + GPS 반경 검증)
+  // 8. 본인 출석 등록 제출 처리 (중복 클릭 방지 + 빠른 GPS + 단 1회 POST)
   // --------------------------------------------------------------------------
   attendanceForm.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!currentProgram) return;
+    if (isSubmittingAttendance || !currentProgram) return;
 
     const isManualApproved = Boolean(approvedManualCode);
 
@@ -1836,7 +2369,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const formCheck = validateAttendanceFormInputs({ focusInvalid: true });
     if (!formCheck.valid) return;
 
-    const attendanceDate = attendanceDateInput.value || getSystemLocalAttendanceDate();
+    const attendanceDate =
+      normalizeDateToIso(attendanceDateInput.value) || currentAttendanceDate || getKstTodayIso();
 
     // 출석부 명단 1차 대조 (로컬 테스트 모드 또는 명단이 내려온 경우)
     const roster = normalizeRosterList(
@@ -1860,12 +2394,15 @@ document.addEventListener('DOMContentLoaded', () => {
     let userLat = null;
     let userLng = null;
 
+    // 중복 클릭 방지: 즉시 비활성화 및 "처리 중..." 상태 전환
+    isSubmittingAttendance = true;
     submitBtn.disabled = true;
+    submitBtn.setAttribute('aria-busy', 'true');
+    submitBtn.textContent = '처리 중...';
 
     try {
       // 위치 기반 출석 제한이 켜져 있고 수동 승인 모드가 아닌 경우 GPS 확인
       if (currentProgram.locationEnabled && !isManualApproved) {
-        submitBtn.textContent = '현재 위치(GPS) 확인 중...';
         try {
           const pos = await getCurrentGpsPosition();
           userLat = pos.latitude;
@@ -1895,8 +2432,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
 
-      submitBtn.textContent = '출석 등록 중...';
-
+      // 단 1번의 POST 요청으로 명단 확인, 중복 체크, 시트 기록 일괄 처리
       const result = await submitAttendanceRecord({
         programCode: currentProgram.code,
         programName: currentProgram.name,
@@ -1904,7 +2440,9 @@ document.addEventListener('DOMContentLoaded', () => {
         participantName: formCheck.cleanedName,
         birthDate: formCheck.birthDate,
         gender: formCheck.gender,
+        youthTarget: formCheck.youthTarget,
         privacyConsent: formCheck.privacyConsent,
+        materialConsent: formCheck.materialConsent,
         deviceId: currentDeviceId,
         deviceFingerprint: currentDeviceFingerprint,
         userLat,
@@ -1943,7 +2481,9 @@ document.addEventListener('DOMContentLoaded', () => {
         '서버와의 통신 중 오류가 발생했습니다. 네트워크 상태를 확인 후 다시 시도해주세요.'
       );
     } finally {
+      isSubmittingAttendance = false;
       submitBtn.disabled = false;
+      submitBtn.removeAttribute('aria-busy');
       submitBtn.textContent = '출석 등록하기';
     }
   });
