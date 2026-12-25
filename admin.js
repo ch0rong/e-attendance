@@ -23,6 +23,8 @@ let adminSessionPassword = '';
 
 const STORAGE_KEY_PROGRAMS = 'gjyouth_programs';
 const STORAGE_KEY_PARTICIPANTS = 'gjyouth_participants';
+const STORAGE_KEY_PDF_MANAGER_NAME = 'gjyouth_pdf_manager_name';
+const STORAGE_KEY_PDF_MANAGER_SIGN = 'gjyouth_pdf_manager_sign';
 const CODE_PREFIX = 'gjyouth-';
 const CODE_CHARSET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 const CODE_LENGTH = 6;
@@ -2263,6 +2265,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const pdfDateFilterSelect = document.getElementById('pdfDateFilterSelect');
   const pdfExcludeNoShowCheckbox = document.getElementById('pdfExcludeNoShowCheckbox');
   const pdfSummaryBadge = document.getElementById('pdfSummaryBadge');
+  const pdfManagerNameInput = document.getElementById('pdfManagerNameInput');
+  const pdfManagerSignInput = document.getElementById('pdfManagerSignInput');
+  const pdfManagerSignUploadBtn = document.getElementById('pdfManagerSignUploadBtn');
+  const pdfManagerSignPreviewWrap = document.getElementById('pdfManagerSignPreviewWrap');
+  const pdfManagerSignThumb = document.getElementById('pdfManagerSignThumb');
+  const pdfManagerSignStatus = document.getElementById('pdfManagerSignStatus');
+  const pdfManagerSignDeleteBtn = document.getElementById('pdfManagerSignDeleteBtn');
+  const pdfManagerResetBtn = document.getElementById('pdfManagerResetBtn');
   const pdfPreviewLoading = document.getElementById('pdfPreviewLoading');
   const pdfPreviewError = document.getElementById('pdfPreviewError');
   const pdfPreviewPaper = document.getElementById('pdfPreviewPaper');
@@ -2336,6 +2346,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let activePdfProgram = null;
   let activePdfParticipants = [];
+  let pdfManagerName = '';
+  let pdfManagerSignDataUrl = '';
   let activeAttMgrProgramCode = '';
   let activeAttMgrRecords = [];
   let editingAttRecord = null; // null이면 추가 모드, 객체면 수정 모드
@@ -3450,6 +3462,135 @@ document.addEventListener('DOMContentLoaded', () => {
   // --------------------------------------------------------------------------
   // 8. 출석부 PDF / EXCEL 미리보기 및 출력 (연번/이름/청년대상/생년월일 yyyy-**-**/동의여부)
   // --------------------------------------------------------------------------
+  function loadPdfManagerFromStorage() {
+    try {
+      const savedName = localStorage.getItem(STORAGE_KEY_PDF_MANAGER_NAME);
+      const savedSign = localStorage.getItem(STORAGE_KEY_PDF_MANAGER_SIGN);
+      pdfManagerName = savedName ? String(savedName) : '';
+      pdfManagerSignDataUrl =
+        savedSign && /^data:image\/[a-zA-Z0-9.+-]+;base64,/i.test(savedSign) ? savedSign : '';
+    } catch (err) {
+      pdfManagerName = '';
+      pdfManagerSignDataUrl = '';
+    }
+  }
+
+  function savePdfManagerToStorage() {
+    try {
+      const trimmedName = String(pdfManagerName || '').trim();
+      if (trimmedName) {
+        localStorage.setItem(STORAGE_KEY_PDF_MANAGER_NAME, trimmedName);
+      } else {
+        localStorage.removeItem(STORAGE_KEY_PDF_MANAGER_NAME);
+      }
+
+      if (pdfManagerSignDataUrl) {
+        localStorage.setItem(STORAGE_KEY_PDF_MANAGER_SIGN, pdfManagerSignDataUrl);
+      } else {
+        localStorage.removeItem(STORAGE_KEY_PDF_MANAGER_SIGN);
+      }
+    } catch (err) {
+      // localStorage 용량 제한 또는 프라이빗 모드에서도 현재 세션 출력은 유지
+    }
+  }
+
+  function readSignImageAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const rawDataUrl = typeof reader.result === 'string' ? reader.result : '';
+        if (!rawDataUrl) {
+          reject(new Error('이미지 파일을 읽을 수 없습니다.'));
+          return;
+        }
+        // 용량이 크지 않으면 원본 Base64 그대로 유지 (투명 배경 및 선명도 보존)
+        if (rawDataUrl.length <= 350000) {
+          resolve(rawDataUrl);
+          return;
+        }
+        // 고해상도 이미지인 경우 투명 배경(PNG) 유지하며 적정 해상도로 리사이즈
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const maxDim = 600;
+            const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round((img.width || 1) * scale));
+            canvas.height = Math.max(1, Math.round((img.height || 1) * scale));
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+              resolve(rawDataUrl);
+              return;
+            }
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/png'));
+          } catch (e) {
+            resolve(rawDataUrl);
+          }
+        };
+        img.onerror = () => resolve(rawDataUrl);
+        img.src = rawDataUrl;
+      };
+      reader.onerror = () => reject(new Error('이미지 파일을 읽는 중 오류가 발생했습니다.'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function syncPdfManagerControlsUi() {
+    if (pdfManagerNameInput && pdfManagerNameInput.value !== pdfManagerName) {
+      pdfManagerNameInput.value = pdfManagerName;
+    }
+    const hasSign = Boolean(pdfManagerSignDataUrl);
+    if (pdfManagerSignPreviewWrap) {
+      pdfManagerSignPreviewWrap.classList.toggle('hidden', !hasSign);
+    }
+    if (pdfManagerSignThumb) {
+      if (hasSign) {
+        pdfManagerSignThumb.src = pdfManagerSignDataUrl;
+      } else {
+        pdfManagerSignThumb.removeAttribute('src');
+      }
+    }
+    if (pdfManagerSignStatus) {
+      pdfManagerSignStatus.textContent = hasSign ? '등록됨' : '미등록';
+    }
+    if (pdfManagerSignDeleteBtn) {
+      pdfManagerSignDeleteBtn.classList.toggle('hidden', !hasSign);
+    }
+  }
+
+  function buildPdfSignRowHtml() {
+    const cleanName = String(pdfManagerName || '').trim();
+    const hasSign = Boolean(pdfManagerSignDataUrl);
+    return `
+      <div class="pdf-sign-row">
+        <span class="pdf-sign-label">담당자 :</span>
+        <span class="pdf-sign-name">${cleanName ? escapeHtml(cleanName) : ''}</span>
+        <span class="pdf-sign-stamp-box${hasSign ? ' has-sign-image' : ''}">
+          ${
+            hasSign
+              ? `<img src="${escapeHtml(pdfManagerSignDataUrl)}" alt="담당자 서명" class="pdf-sign-image" />`
+              : '<span class="pdf-sign-seal-text">(인)</span>'
+          }
+        </span>
+      </div>
+    `;
+  }
+
+  function syncPdfSignRowInPreview() {
+    if (!activePdfProgram || !pdfPreviewPaper) return;
+    const existingSignRow = pdfPreviewPaper.querySelector('.pdf-sign-row');
+    if (existingSignRow) {
+      existingSignRow.outerHTML = buildPdfSignRowHtml();
+    } else {
+      renderPdfPreview();
+    }
+  }
+
+  loadPdfManagerFromStorage();
+  syncPdfManagerControlsUi();
+
   function closePdfPreviewModal() {
     if (!pdfPreviewModal) return;
     pdfPreviewModal.classList.add('hidden');
@@ -3543,7 +3684,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <tbody>
             <tr>
               <th>프로그램명</th>
-              <td colspan="3"><strong>${escapeHtml(program.name)}</strong> <span class="pdf-code-inline">(${escapeHtml(program.code)})</span></td>
+              <td colspan="3"><strong>${escapeHtml(program.name)}</strong></td>
             </tr>
             <tr>
               <th>진행일자</th>
@@ -3587,11 +3728,7 @@ document.addEventListener('DOMContentLoaded', () => {
           ※ 개인정보 보호를 위해 생년월일은 출생연도(yyyy-**-**)만 표시됩니다.
         </div>
 
-        <div class="pdf-sign-row">
-          <span>담당자 :</span>
-          <span class="pdf-sign-space" aria-hidden="true"></span>
-          <span>(인)</span>
-        </div>
+        ${buildPdfSignRowHtml()}
       </div>
     `;
   }
@@ -3668,6 +3805,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     pdfPreviewModal.classList.remove('hidden');
     document.body.classList.add('modal-open');
+    loadPdfManagerFromStorage();
+    syncPdfManagerControlsUi();
 
     try {
       const participants = await fetchProgramParticipants(program.code);
@@ -3711,9 +3850,21 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     window.addEventListener('afterprint', cleanup);
 
-    window.print();
-    // 일부 모바일 브라우저에서 afterprint 미발생 대비
-    setTimeout(cleanup, 1000);
+    const triggerPrint = () => {
+      window.print();
+      // 일부 모바일 브라우저에서 afterprint 미발생 대비
+      setTimeout(cleanup, 1000);
+    };
+
+    const signImg = pdfPrintArea.querySelector('.pdf-sign-image');
+    if (signImg && !signImg.complete && typeof signImg.decode === 'function') {
+      Promise.race([
+        signImg.decode().catch(() => {}),
+        new Promise((resolve) => setTimeout(resolve, 250)),
+      ]).then(triggerPrint);
+    } else {
+      triggerPrint();
+    }
   }
 
   function handleExportExcelFromModal() {
@@ -3728,6 +3879,57 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   if (pdfExcludeNoShowCheckbox) {
     pdfExcludeNoShowCheckbox.addEventListener('change', renderPdfPreview);
+  }
+  if (pdfManagerNameInput) {
+    pdfManagerNameInput.addEventListener('input', () => {
+      pdfManagerName = pdfManagerNameInput.value;
+      savePdfManagerToStorage();
+      syncPdfSignRowInPreview();
+    });
+  }
+  if (pdfManagerSignUploadBtn && pdfManagerSignInput) {
+    pdfManagerSignUploadBtn.addEventListener('click', () => {
+      pdfManagerSignInput.click();
+    });
+  }
+  if (pdfManagerSignInput) {
+    pdfManagerSignInput.addEventListener('change', async () => {
+      const file = pdfManagerSignInput.files && pdfManagerSignInput.files[0];
+      pdfManagerSignInput.value = '';
+      if (!file) return;
+      if (!file.type || !file.type.startsWith('image/')) {
+        alert('이미지 파일(PNG, JPG 등)만 업로드할 수 있습니다.');
+        return;
+      }
+      try {
+        pdfManagerSignDataUrl = await readSignImageAsDataUrl(file);
+        savePdfManagerToStorage();
+        syncPdfManagerControlsUi();
+        syncPdfSignRowInPreview();
+      } catch (err) {
+        alert(err.message || '서명/도장 이미지를 불러오는 중 오류가 발생했습니다.');
+      }
+    });
+  }
+  if (pdfManagerSignDeleteBtn) {
+    pdfManagerSignDeleteBtn.addEventListener('click', () => {
+      pdfManagerSignDataUrl = '';
+      if (pdfManagerSignInput) pdfManagerSignInput.value = '';
+      savePdfManagerToStorage();
+      syncPdfManagerControlsUi();
+      syncPdfSignRowInPreview();
+    });
+  }
+  if (pdfManagerResetBtn) {
+    pdfManagerResetBtn.addEventListener('click', () => {
+      pdfManagerName = '';
+      pdfManagerSignDataUrl = '';
+      if (pdfManagerNameInput) pdfManagerNameInput.value = '';
+      if (pdfManagerSignInput) pdfManagerSignInput.value = '';
+      savePdfManagerToStorage();
+      syncPdfManagerControlsUi();
+      syncPdfSignRowInPreview();
+    });
   }
   if (closePdfModalBtn) {
     closePdfModalBtn.addEventListener('click', closePdfPreviewModal);

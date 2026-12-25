@@ -642,6 +642,57 @@
         <span id="pdfSummaryBadge" class="roster-count-pill"></span>
       </div>
 
+      <div class="pdf-manager-bar no-print" aria-label="담당자 정보 입력">
+        <div class="pdf-manager-field">
+          <label for="pdfManagerNameInput" class="pdf-filter-label">담당자 이름</label>
+          <input
+            type="text"
+            id="pdfManagerNameInput"
+            class="form-input pdf-manager-name-input"
+            placeholder="예: 홍길동"
+            maxlength="20"
+            autocomplete="off"
+          />
+        </div>
+        <div class="pdf-manager-field pdf-manager-sign-field">
+          <label for="pdfManagerSignInput" class="pdf-filter-label">서명/도장</label>
+          <input
+            type="file"
+            id="pdfManagerSignInput"
+            class="hidden"
+            accept="image/*"
+          />
+          <button
+            type="button"
+            id="pdfManagerSignUploadBtn"
+            class="btn btn--secondary btn--sm"
+            title="PNG/JPG 등 투명 배경 이미지 권장"
+          >
+            이미지 업로드
+          </button>
+          <span id="pdfManagerSignPreviewWrap" class="pdf-manager-sign-preview hidden">
+            <img id="pdfManagerSignThumb" class="pdf-manager-sign-thumb" alt="업로드된 서명/도장 미리보기" />
+          </span>
+          <span id="pdfManagerSignStatus" class="pdf-manager-sign-status">미등록</span>
+          <button
+            type="button"
+            id="pdfManagerSignDeleteBtn"
+            class="btn btn--secondary btn--sm hidden"
+            title="업로드한 서명/도장 이미지만 삭제합니다"
+          >
+            이미지 삭제
+          </button>
+          <button
+            type="button"
+            id="pdfManagerResetBtn"
+            class="btn btn--danger-outline btn--sm"
+            title="담당자 이름과 서명/도장 이미지를 모두 초기화합니다"
+          >
+            초기화
+          </button>
+        </div>
+      </div>
+
       <div id="pdfPreviewBody" class="pdf-preview-body">
         <div id="pdfPreviewLoading" class="empty-state hidden">출석 명단을 불러오는 중입니다...</div>
         <div id="pdfPreviewError" class="alert alert--danger hidden" role="alert"></div>

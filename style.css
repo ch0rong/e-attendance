@@ -2034,6 +2034,20 @@ body.modal-open {
     align-items: stretch;
   }
 
+  .pdf-manager-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pdf-manager-sign-field {
+    justify-content: flex-start;
+  }
+
+  .pdf-manager-name-input {
+    width: 100%;
+    flex: 1;
+  }
+
   .pdf-preview-paper {
     padding: 14px 12px;
   }
@@ -2476,6 +2490,68 @@ body.modal-open {
   border-radius: var(--radius-sm);
 }
 
+/* 출석부 담당자 이름 및 서명/도장 입력 영역 (인쇄 시 숨김) */
+.pdf-manager-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+}
+
+.pdf-manager-field {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pdf-manager-name-input {
+  width: 132px;
+  height: 34px;
+  min-height: 34px;
+  padding: 4px 10px;
+  font-size: 0.86rem;
+  border-radius: var(--radius-sm);
+}
+
+.pdf-manager-sign-field {
+  flex: 1;
+  justify-content: flex-end;
+}
+
+.pdf-manager-sign-preview {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 30px;
+  padding: 2px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background-color: #ffffff;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.pdf-manager-sign-thumb {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.pdf-manager-sign-status {
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
 .pdf-preview-body {
   flex: 1;
   min-height: 180px;
@@ -2617,10 +2693,78 @@ body.modal-open {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  font-size: 0.94rem;
+  gap: 6px;
+  min-height: 40px;
+  font-size: 15px;
   font-weight: 700;
   color: #0f172a;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+
+.pdf-sign-label {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.pdf-sign-name {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  min-width: 88px;
+  height: 40px;
+  padding: 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-indent: 0.12em;
+  color: #0f172a;
+  white-space: nowrap;
+}
+
+.pdf-sign-stamp-box {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  min-width: 36px;
+  height: 40px;
+  flex-shrink: 0;
+}
+
+.pdf-sign-stamp-box.has-sign-image {
+  width: 72px;
+  height: 40px;
+}
+
+.pdf-sign-seal-text {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.pdf-sign-image {
+  display: block;
+  width: 72px;
+  height: 40px;
+  max-width: 72px;
+  max-height: 40px;
+  object-fit: contain;
+  object-position: center;
+  vertical-align: middle;
 }
 
 .pdf-sign-space {
@@ -2651,6 +2795,17 @@ body.modal-open {
   body.is-printing-pdf #pdfPrintArea {
     display: block !important;
     width: 100%;
+  }
+
+  .no-print,
+  .pdf-manager-bar,
+  .pdf-code-inline {
+    display: none !important;
+  }
+
+  .pdf-sign-image {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
   .pdf-meta-table th,
