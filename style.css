@@ -2745,6 +2745,8 @@ body.modal-open {
 }
 
 .pdf-sign-seal-text {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2757,6 +2759,11 @@ body.modal-open {
 }
 
 .pdf-sign-image {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
   display: block;
   width: 72px;
   height: 40px;
@@ -2764,7 +2771,8 @@ body.modal-open {
   max-height: 40px;
   object-fit: contain;
   object-position: center;
-  vertical-align: middle;
+  mix-blend-mode: multiply;
+  pointer-events: none;
 }
 
 .pdf-sign-space {

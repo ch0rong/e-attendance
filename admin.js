@@ -3568,10 +3568,11 @@ document.addEventListener('DOMContentLoaded', () => {
         <span class="pdf-sign-label">담당자 :</span>
         <span class="pdf-sign-name">${cleanName ? escapeHtml(cleanName) : ''}</span>
         <span class="pdf-sign-stamp-box${hasSign ? ' has-sign-image' : ''}">
+          <span class="pdf-sign-seal-text">(인)</span>
           ${
             hasSign
               ? `<img src="${escapeHtml(pdfManagerSignDataUrl)}" alt="담당자 서명" class="pdf-sign-image" />`
-              : '<span class="pdf-sign-seal-text">(인)</span>'
+              : ''
           }
         </span>
       </div>
